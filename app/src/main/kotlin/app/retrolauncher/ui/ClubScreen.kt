@@ -456,19 +456,22 @@ internal fun PickCard(card: Card, modifier: Modifier, onOpen: () -> Unit, onPlay
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp)) {
-            Text(card.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                row?.pick?.displayTitle ?: "—",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (row != null) {
-                Text(row.pick.consoleLine(), fontSize = 13.sp, color = colors.onSurface.copy(alpha = 0.7f), maxLines = 1)
+            // Weighted, so it's measured after the bottom row: a two-line title can't squeeze
+            // the pill there, it only takes what space is left.
+            Column(Modifier.weight(1f)) {
+                Text(card.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    row?.pick?.displayTitle ?: "—",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (row != null) {
+                    Text(row.pick.consoleLine(), fontSize = 13.sp, color = colors.onSurface.copy(alpha = 0.7f), maxLines = 1)
+                }
             }
-            Spacer(Modifier.weight(1f))
             if (row != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
