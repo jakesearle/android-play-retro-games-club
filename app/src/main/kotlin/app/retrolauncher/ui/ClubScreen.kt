@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -287,7 +288,12 @@ fun ClubScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                itemsIndexed(cards, key = { i, c -> "$i:${c.label}" }) { index, card ->
+                itemsIndexed(
+                    cards,
+                    key = { i, c -> "$i:${c.label}" },
+                    // A card alone in the last row (a special after the four) spans both columns.
+                    span = { i, _ -> GridItemSpan(if (i == cards.lastIndex && i % 2 == 0) maxLineSpan else 1) },
+                ) { index, card ->
                     PickCard(
                         card = card,
                         modifier = Modifier
