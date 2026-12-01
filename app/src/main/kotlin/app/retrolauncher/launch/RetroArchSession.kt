@@ -10,15 +10,17 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings as AndroidSettings
 import android.util.Log
-import androidx.core.content.edit
-import java.net.URISyntaxException
 
 /**
- * The game this app last started in RetroArch, and whether RetroArch may still have it open.
+ * Whether RetroArch is running, so the launcher never hands it a game while one is open.
  *
- * RetroArch can't switch games cleanly: given a different game while one is open, it exits on
- * the spot, without writing the open game's auto save state, so progress since its last save is
- * lost. The launcher asks first (see [ClubViewModel.play]); this tells it when to.
+ * RetroArch can't switch games cleanly. Handed a game it compares with the last request it got:
+ * if they differ it exits on the spot, without writing the open game's auto save state, so
+ * progress since its last save is lost. The last request isn't necessarily this app's: opening
+ * RetroArch from its icon replaces it with one naming no game, and Cocoon or RetroArch's own menu
+ * can open another game. So the launcher doesn't track which game is open. If RetroArch is
+ * running it asks first, and resumes with a request naming no game, which RetroArch always
+ * treats as the same and just brings back; only a closed RetroArch is handed a game.
  *
  * Android doesn't show other apps' processes, but with Usage Access it does show their activity
  * events. Pressing Home mid-game leaves ACTIVITY_PAUSED then ACTIVITY_STOPPED; quitting, or
@@ -27,57 +29,45 @@ import java.net.URISyntaxException
  * still looks open.
  */
 class RetroArchSession(private val context: Context) {
-    private val prefs = context.getSharedPreferences("retroarch_session", Context.MODE_PRIVATE)
 
-    /** A game RetroArch may have open: its title, and the intent that started it (to resume it). */
-    data class OpenGame(val title: String, val intent: Intent, val rom: String?, val core: String?, val since: Long)
+    /**
+     * RetroArch, which [intent] would start, may have a game open. [certain] is false without Usage
+     * Access, when the launcher can't tell and assumes it's open.
+     */
+    data class Conflict(val intent: Intent, val certain: Boolean)
 
-    fun record(title: String, intent: Intent) = prefs.edit {
-        putString(TITLE, title)
-        putString(INTENT, intent.toUri(Intent.URI_INTENT_SCHEME))
-        putLong(SINCE, System.currentTimeMillis())
-    }
-
-    fun last(): OpenGame? {
-        val title = prefs.getString(TITLE, null) ?: return null
-        val intent = try {
-            Intent.parseUri(prefs.getString(INTENT, null) ?: return null, Intent.URI_INTENT_SCHEME)
-        } catch (e: URISyntaxException) {
-            return null
+    /** A conflict if RetroArch may have a game open, or null if it's closed. */
+    fun openGame(intent: Intent): Conflict? {
+        val component = intent.component ?: return null
+        return when (isRunning(component.packageName, component.className)) {
+            false -> null
+            true -> Conflict(intent, certain = true)
+            null -> Conflict(intent, certain = false)
         }
-        return OpenGame(title, intent, intent.getStringExtra(ROM), intent.getStringExtra(LIBRETRO), prefs.getLong(SINCE, 0))
     }
 
     /**
-     * Whether launching [intent] would make RetroArch drop an open game: the game RetroArch may
-     * still have open, or null if it's closed, or it's the same game (which just resumes).
+     * Brings RetroArch back as it is: its game screen with no game in the request, which it treats
+     * as the game it has open. Opens RetroArch's menu if it turns out to be closed.
      */
-    fun wouldClose(intent: Intent): Conflict? {
-        val open = last() ?: return null
-        val pkg = intent.component?.packageName ?: return null
-        if (open.intent.component?.packageName != pkg) return null
-        // RetroArch compares the ROM and core extras: if both match, it resumes.
-        if (open.rom == intent.getStringExtra(ROM) && open.core == intent.getStringExtra(LIBRETRO)) return null
-        return when (isRunning(pkg, open.since)) {
-            false -> null
-            true -> Conflict(open, certain = true)
-            null -> Conflict(open, certain = false)
-        }
-    }
+    fun resumeIntent(conflict: Conflict): Intent =
+        Intent().setComponent(conflict.intent.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    /** RetroArch may have [open] open; [certain] is false without Usage Access, when it can't tell. */
-    data class Conflict(val open: OpenGame, val certain: Boolean)
-
-    /** True or false from RetroArch's activity events since [since], or null without Usage Access. */
-    private fun isRunning(pkg: String, since: Long): Boolean? {
+    /**
+     * True or false from RetroArch's game screen's events over the last few days, or null without
+     * Usage Access. Only [gameScreen]'s events count: RetroArch's launcher screen (MainMenuActivity)
+     * interleaves its own.
+     */
+    private fun isRunning(pkg: String, gameScreen: String): Boolean? {
         if (!hasUsageAccess()) return null
         val usage = context.getSystemService(UsageStatsManager::class.java) ?: return null
-        val events = usage.queryEvents(since - 1_000, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val events = usage.queryEvents(now - LOOKBACK_MS, now)
         val event = UsageEvents.Event()
         var last: Int? = null
         var beforeLast: Int? = null
         while (events.getNextEvent(event)) {
-            if (event.packageName != pkg) continue
+            if (event.packageName != pkg || event.className != gameScreen) continue
             val type = event.eventType
             if (type != UsageEvents.Event.ACTIVITY_RESUMED && type != UsageEvents.Event.ACTIVITY_PAUSED &&
                 type != UsageEvents.Event.ACTIVITY_STOPPED
@@ -85,9 +75,9 @@ class RetroArchSession(private val context: Context) {
             beforeLast = last
             last = type
         }
-        Log.i(TAG, "$pkg events since launch: …$beforeLast, $last")
+        Log.i(TAG, "$pkg game screen's last events: …$beforeLast, $last")
         return when (last) {
-            null -> false // never came up, or the events have aged out
+            null -> false // not used lately
             UsageEvents.Event.ACTIVITY_STOPPED -> beforeLast == UsageEvents.Event.ACTIVITY_PAUSED
             else -> true // paused or still resumed
         }
@@ -117,10 +107,7 @@ class RetroArchSession(private val context: Context) {
 
     private companion object {
         const val TAG = "RetroArchSession"
-        const val TITLE = "title"
-        const val INTENT = "intent"
-        const val SINCE = "since"
-        const val ROM = "ROM"
-        const val LIBRETRO = "LIBRETRO"
+        /** How far back to look for RetroArch's events; Android keeps them for about this long. */
+        const val LOOKBACK_MS = 3L * 24 * 60 * 60 * 1000
     }
 }

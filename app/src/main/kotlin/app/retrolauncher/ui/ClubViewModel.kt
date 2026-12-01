@@ -186,9 +186,10 @@ sealed interface ChooseOutcome {
 }
 
 /**
- * A RetroArch game waiting to start while RetroArch may have [conflict]'s game open. RetroArch
- * exits without saving when handed a different game, so the player chooses: resume the open
- * game (and quit it from RetroArch's menu, which saves), or start this one anyway.
+ * A RetroArch game waiting to start while RetroArch may have a game open (which one isn't known:
+ * see RetroArchSession). Handed a game, a running RetroArch may exit without saving the open
+ * one, so the player chooses: resume whatever is open (and quit it from RetroArch's menu, which
+ * saves), or start this one anyway.
  */
 data class RetroArchSwitch(val row: PickRow, val launch: GameLauncher.Launch, val conflict: RetroArchSession.Conflict)
 
@@ -583,7 +584,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
             ?: return noPlayerMessage(catalogue, platform, game)
         val (launch, problem) = launcher.prepare(catalogue, game, player)
         if (launch == null) return problem
-        val conflict = launcher.wouldClose(launch)
+        val conflict = launcher.openGame(launch)
         if (conflict != null) {
             _state.update { it.copy(retroArchSwitch = RetroArchSwitch(row, launch, conflict)) }
             return null
@@ -612,7 +613,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
     fun resumeRetroArch(): String? {
         val switch = _state.value.retroArchSwitch ?: return null
         _state.update { it.copy(retroArchSwitch = null) }
-        return launcher.resume(switch.conflict.open)
+        return launcher.resume(switch.conflict)
     }
 
     fun dismissRetroArchSwitch() = _state.update { it.copy(retroArchSwitch = null) }

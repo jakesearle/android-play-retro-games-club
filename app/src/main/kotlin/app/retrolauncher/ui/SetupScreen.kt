@@ -224,8 +224,8 @@ private fun EmulatorStep(state: ClubState, first: FocusRequester, onContinue: ()
 private fun UsageAccessStep(state: ClubState, first: FocusRequester, onAllow: () -> Unit, onContinue: () -> Unit) {
     StepTitle(
         "Switching RetroArch games",
-        "If you press Home during a RetroArch game, RetroArch keeps it open. Starting a different game " +
-            "then closes it, and any unsaved progress is lost, so the launcher asks first. Usage Access " +
+        "If you press Home during a RetroArch game, RetroArch keeps it open. Starting a game from here " +
+            "then can close it, and any unsaved progress is lost, so the launcher asks first. Usage Access " +
             "lets it see when RetroArch is closed, so it only asks when a game may still be open. " +
             "It only reads when apps open and close.",
     )
