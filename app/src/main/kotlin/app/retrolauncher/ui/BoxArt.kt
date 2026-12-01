@@ -1,5 +1,6 @@
 package app.retrolauncher.ui
 
+import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -14,15 +15,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Box art from retroachievements.org, cached on disk by its file name (`/Images/<id>.png`
- * is stable), so it's downloaded once and shown offline afterwards.
+ * Box art from the club's site, cached on disk by its file name (`/img/<id>.png` is stable),
+ * so it's downloaded once and shown offline afterwards. A file of the same name in the app's
+ * `assets/covers/` wins: that's how a game whose club cover is a placeholder gets a real one.
  */
 @Composable
 fun rememberBoxArt(url: String): State<ImageBitmap?> {
     val context = LocalContext.current
     return produceState<ImageBitmap?>(initialValue = null, url) {
-        value = withContext(Dispatchers.IO) { load(File(context.cacheDir, "images"), url) }
+        value = withContext(Dispatchers.IO) {
+            bundled(context.assets, url) ?: load(File(context.cacheDir, "images"), url)
+        }
     }
+}
+
+private fun bundled(assets: AssetManager, url: String): ImageBitmap? {
+    val name = url.substringAfterLast('/')
+    if (name.isEmpty() || name !in assets.list("covers").orEmpty()) return null
+    return assets.open("covers/$name").use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
 }
 
 private fun load(dir: File, url: String): ImageBitmap? {
