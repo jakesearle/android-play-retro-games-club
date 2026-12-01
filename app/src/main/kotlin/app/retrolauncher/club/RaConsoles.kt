@@ -9,9 +9,13 @@ import androidx.compose.runtime.setValue
  * after a title, "Paper Mario (N64)". Ported from the NextUI Pak's `src/roms.c`.
  */
 object RaConsoles {
-    /** A console a title's label names. [name] is the console's name in the current [region]. */
+    /**
+     * A console a title's label names. Its names are those of the current [region]; a console
+     * with none falls back to the label.
+     */
     data class Console(val id: Int, val label: String) {
-        val name: String get() = name(id) ?: label
+        val shortName: String get() = names(id)?.short ?: label
+        val fullName: String get() = names(id)?.full ?: label
     }
 
     /** Where a console's name comes from: some consoles were sold under different names. */
@@ -31,7 +35,7 @@ object RaConsoles {
     }
 
     /**
-     * The region whose names [name] gives. Compose snapshot state, so a screen showing a
+     * The region whose names [names] gives. Compose snapshot state, so a screen showing a
      * console name redraws when the setting changes.
      */
     var region: Region by mutableStateOf(Region.NORTH_AMERICA)
@@ -121,16 +125,37 @@ object RaConsoles {
         "7800" to ATARI_7800,
     )
 
-    /** The name used in messages, where every region uses the same one. */
+    /** A console's names: [short] where space is tight (cards, chips), [full] in sentences and headings. */
+    data class Names(val short: String, val full: String)
+
+    private fun n(short: String, full: String = short) = Names(short, full)
+
+    /** Names every region shares. */
     private val NAMES = mapOf(
-        ARCADE to "Arcade", NINTENDO to "NES", FAMICOM_DISK_SYSTEM to "Famicom Disk System",
-        SUPER_NINTENDO to "SNES", NINTENDO_64 to "Nintendo 64", GAMECUBE to "GameCube", WII to "Wii",
-        GAMEBOY to "Game Boy", GAMEBOY_COLOR to "Game Boy Color", GAMEBOY_ADVANCE to "Game Boy Advance",
-        NINTENDO_DS to "Nintendo DS", VIRTUAL_BOY to "Virtual Boy", MASTER_SYSTEM to "Master System",
-        GAME_GEAR to "Game Gear", SEGA_32X to "32X", SATURN to "Saturn", DREAMCAST to "Dreamcast",
-        PLAYSTATION to "PlayStation", PLAYSTATION_2 to "PlayStation 2", PSP to "PSP",
-        NEOGEO_POCKET to "Neo Geo Pocket", ATARI_LYNX to "Lynx", ATARI_2600 to "Atari 2600",
-        ATARI_7800 to "Atari 7800",
+        ARCADE to n("Arcade"),
+        NINTENDO to n("NES", "Nintendo Entertainment System"),
+        FAMICOM_DISK_SYSTEM to n("FDS", "Famicom Disk System"),
+        SUPER_NINTENDO to n("SNES", "Super Nintendo"),
+        NINTENDO_64 to n("N64", "Nintendo 64"),
+        GAMECUBE to n("GameCube", "Nintendo GameCube"),
+        WII to n("Wii"),
+        GAMEBOY to n("GB", "Game Boy"),
+        GAMEBOY_COLOR to n("GBC", "Game Boy Color"),
+        GAMEBOY_ADVANCE to n("GBA", "Game Boy Advance"),
+        NINTENDO_DS to n("DS", "Nintendo DS"),
+        VIRTUAL_BOY to n("Virtual Boy"),
+        MASTER_SYSTEM to n("Master System", "Sega Master System"),
+        GAME_GEAR to n("Game Gear", "Sega Game Gear"),
+        SEGA_32X to n("32X", "Sega 32X"),
+        SATURN to n("Saturn", "Sega Saturn"),
+        DREAMCAST to n("Dreamcast", "Sega Dreamcast"),
+        PLAYSTATION to n("PS1", "PlayStation"),
+        PLAYSTATION_2 to n("PS2", "PlayStation 2"),
+        PSP to n("PSP", "PlayStation Portable"),
+        NEOGEO_POCKET to n("NGP", "Neo Geo Pocket"),
+        ATARI_LYNX to n("Lynx", "Atari Lynx"),
+        ATARI_2600 to n("Atari 2600"),
+        ATARI_7800 to n("Atari 7800"),
     )
 
     /**
@@ -139,17 +164,17 @@ object RaConsoles {
      */
     private val REGIONAL_NAMES = mapOf(
         Region.NORTH_AMERICA to mapOf(
-            MEGA_DRIVE to "Genesis", SEGA_CD to "Sega CD",
-            PC_ENGINE to "TurboGrafx-16", PC_ENGINE_CD to "TurboGrafx-CD",
+            MEGA_DRIVE to n("Genesis", "Sega Genesis"), SEGA_CD to n("Sega CD"),
+            PC_ENGINE to n("TG-16", "TurboGrafx-16"), PC_ENGINE_CD to n("TG-CD", "TurboGrafx-CD"),
         ),
         Region.EUROPE to mapOf(
-            MEGA_DRIVE to "Mega Drive", SEGA_CD to "Mega-CD",
-            PC_ENGINE to "PC Engine", PC_ENGINE_CD to "PC Engine CD",
+            MEGA_DRIVE to n("Mega Drive", "Sega Mega Drive"), SEGA_CD to n("Mega-CD", "Sega Mega-CD"),
+            PC_ENGINE to n("PC Engine"), PC_ENGINE_CD to n("PC Engine CD"),
         ),
         Region.JAPAN to mapOf(
-            MEGA_DRIVE to "Mega Drive", SEGA_CD to "Mega-CD",
-            PC_ENGINE to "PC Engine", PC_ENGINE_CD to "PC Engine CD-ROM²",
-            NINTENDO to "Famicom", SUPER_NINTENDO to "Super Famicom",
+            MEGA_DRIVE to n("Mega Drive", "Sega Mega Drive"), SEGA_CD to n("Mega-CD", "Sega Mega-CD"),
+            PC_ENGINE to n("PC Engine"), PC_ENGINE_CD to n("PC Engine CD", "PC Engine CD-ROM²"),
+            NINTENDO to n("FC", "Famicom"), SUPER_NINTENDO to n("SFC", "Super Famicom"),
         ),
     )
 
@@ -189,7 +214,7 @@ object RaConsoles {
 
     fun titleWithoutLabel(title: String): String = title.replace(TRAILING_LABEL, "").ifEmpty { title }
 
-    fun name(id: Int, region: Region = this.region): String? = REGIONAL_NAMES[region]?.get(id) ?: NAMES[id]
+    fun names(id: Int, region: Region = this.region): Names? = REGIONAL_NAMES[region]?.get(id) ?: NAMES[id]
 
     /** The game ID in a `retroachievements.org/game/<id>` link, or 0. */
     fun gameIdFromUrl(url: String): Int =
