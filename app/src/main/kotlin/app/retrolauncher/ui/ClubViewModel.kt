@@ -34,6 +34,7 @@ import app.retrolauncher.launch.GameLauncher
 import app.retrolauncher.launch.RetroArchSession
 import app.retrolauncher.launch.PlayerChooser
 import app.retrolauncher.launch.PlayerOption
+import app.retrolauncher.launch.CommunityLink
 import app.retrolauncher.launch.Settings
 import app.retrolauncher.launch.AppUpdate
 import app.retrolauncher.launch.AppUpdater
@@ -134,6 +135,8 @@ data class ClubState(
     val updateStep: UpdateStep = UpdateStep.Idle,
     /** The Console name region setting; null follows the device's region. */
     val consoleRegion: RaConsoles.Region? = null,
+    /** Which club link About shows. */
+    val communityLink: CommunityLink = CommunityLink.DISCORD,
 )
 
 /** Updating the app from Settings: download, then (once allowed) Android's installer. */
@@ -259,6 +262,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
             pastFilter = PastFilter.decode(settings.pastFilter),
             marks = loadMarks(),
             consoleRegion = settings.consoleRegion,
+            communityLink = settings.communityLink,
             ra = RaState(user = raAccount?.user, progress = if (raAccount != null) raRepo.cachedProgress() else emptyMap()),
         )
     )
@@ -346,7 +350,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(status = if (it.rows.isEmpty()) "Connect to Wi-Fi to load the club's games." else "Offline")
             }
             ClubResult.ParseError -> _state.update {
-                it.copy(status = "The club's page has changed and no games were found. An update is needed.")
+                it.copy(status = "The club's game list has changed and no games were found. An update is needed.")
             }
         }
     }
@@ -1052,6 +1056,13 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
         settings.consoleRegion = next
         applyConsoleRegion(next)
         _state.update { it.copy(consoleRegion = next) }
+    }
+
+    /** Switches the club link About shows between Discord and the forum. */
+    fun toggleCommunityLink() {
+        val next = CommunityLink.entries[(settings.communityLink.ordinal + 1) % CommunityLink.entries.size]
+        settings.communityLink = next
+        _state.update { it.copy(communityLink = next) }
     }
 
     private fun applyConsoleRegion(chosen: RaConsoles.Region?) {

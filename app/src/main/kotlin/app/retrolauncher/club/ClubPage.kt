@@ -1,12 +1,9 @@
 package app.retrolauncher.club
 
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.time.format.DateTimeParseException
 
 data class ClubStat(val key: String, val value: String)
 
@@ -25,6 +22,24 @@ data class ClubPick(
     val stats: List<ClubStat>,
     /** How many times the club has picked this game; the past list shows a repeat pick once. */
     val timesPicked: Int = 1,
+    /** When the pick's period started, from the API; null for test picks. */
+    val startsAt: Instant? = null,
+    /** When it ends (the moment the next one begins), from the API; null for test picks. */
+    val endsAt: Instant? = null,
+    /** The game's page on the club's site. */
+    val pageUrl: String = "",
+    /**
+     * The event's name as the API gives it ("Game of the Week", "Christmas Special"), the start
+     * of [event]; empty for test picks.
+     */
+    val eventName: String = "",
+    /** "Metroidvania", from the API's games list; empty if unknown. */
+    val genre: String = "",
+    val releaseYear: Int? = null,
+    /** A romhack rather than an official release (the API's `is_hack`). */
+    val isHack: Boolean = false,
+    /** How many members rated it, behind the Rating stat; null if unknown. */
+    val ratings: Int? = null,
 ) {
     /** [event] without a trailing "(Oct 1 - Dec 31)", for showing. */
     val eventLabel: String get() = event.replace(TRAILING_PARENS, "")
@@ -44,38 +59,27 @@ data class ClubPick(
         }
 }
 
-/**
- * The Play Retro Games Club page, scraped as the NextUI Pak does (`src/club.c`). There is no
- * API: the page is server-rendered WordPress, and its `jrh-*` class names are the contract. If
- * they change, parsing finds no picks and the caller reports it instead of showing half-empty
- * screens.
- */
 private val TRAILING_PARENS = Regex("""\s*\([^()]*\)$""")
 
 private val STAT_ORDER = listOf("Rating", "Beaten", "Completed", "Mastered", "Time to beat")
 
+/**
+ * How the app words and dates club picks. The picks themselves come from the club's API
+ * ([ClubApi]); this keeps the wording the app used when it read the club's web pages, which the
+ * cards, sorting and filters are built on.
+ */
 object ClubPage {
-    const val URL = "https://www.joeysretrohandhelds.com/play-retro-games-club/"
-    private const val MAX_PICKS = 12
-    private const val MAX_STATS = 8
-
-    /** Saved pages are trusted at most this long, so member counts stay current. */
+    /** Saved API files are trusted at most this long, so member counts stay current. */
     const val MAX_CACHE_AGE_MS = 6 * 60 * 60 * 1000L
 
-    fun parse(html: String): List<ClubPick> {
-        val doc = Jsoup.parse(html, URL)
-        val grid = doc.selectFirst(".jrh-picks-grid") ?: return emptyList()
-        return grid.select(".jrh-pick-card")
-            .map(::parseCard)
-            .filter { it.title.isNotEmpty() }
-            .take(MAX_PICKS)
-    }
+    /**
+     * The special's name at the start of [event] ("Halloween Special" in "Halloween Special
+     * October 2026"), or null if it isn't a special. The club names each special for its
+     * occasion, so any "… Special" counts.
+     */
+    fun specialName(event: String): String? = SPECIAL_NAME.find(event.trim())?.value
 
-    /** Where the club lists its earlier picks, since it moved them off [URL] (November 2026). */
-    const val PAST_URL = "https://www.playretrogamesclub.com/games/"
-
-    /** The pick types the past list keeps, by their tag's text. Specials have no past-picks filter. */
-    private val PAST_TYPES = listOf("Game of the Week", "Game of the Month", "Romhack of the Month", "Game of the Season")
+    private val SPECIAL_NAME = Regex("""^\S.*?\bSpecial\b""")
 
     /**
      * The first day of a pick's period, for sorting: "November 8 - 14, 2026" (a week, which may
@@ -110,53 +114,21 @@ object ClubPage {
     private val MONTH = Regex("""^([A-Za-z]+)\s+(\d{4})$""")
 
     /**
-     * The club's earlier picks, from the Past games list on [PAST_URL] (`#game-list`, one `li` per
-     * game, newest first): every row is on the page, the site pages them in the browser. Rows
-     * have no description or guide, and two stats: how many members beat it, and its rating.
-     *
-     * The list has no RetroAchievements links; the box art is named by the RA game ID
-     * (`/img/5068.png`), so that is where the ID comes from. The console is the row's `data-sys`,
-     * written after the title as the current picks do ("Alien Hominid (GBA)"). Periods are
-     * rewritten into the current picks' wording ([pastPeriod]). A game picked more than once
-     * ("March 2026 and 1 more") is one row, for its latest pick.
+     * A special's period: the API labels it with only its year ("2026"), so the month comes from
+     * when it started ([latest], ISO 8601), making it read and sort like a month: "October 2026".
+     * The year alone if that date is missing or from another year.
      */
-    fun parsePast(html: String): List<ClubPick> {
-        val doc = Jsoup.parse(html, PAST_URL)
-        return doc.select("#game-list > li").mapNotNull { row ->
-            val pick = row.selectFirst(".g-pick") ?: return@mapNotNull null
-            val type = pick.selectFirst(".tag")?.text()?.trim()?.takeIf { it in PAST_TYPES } ?: return@mapNotNull null
-            val name = row.selectFirst(".g-main strong")?.text()?.trim().orEmpty().ifEmpty { return@mapNotNull null }
-            val sys = row.attr("data-sys").trim()
-            val sub = pick.selectFirst(".g-sub")?.text().orEmpty()
-            val period = pastPeriod(sub)
-            val more = MORE.find(sub.trim())?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val image = row.selectFirst(".g-art img")?.absUrl("src").orEmpty()
-            val gameId = RA_IMAGE_ID.find(image)?.groupValues?.get(1) ?: return@mapNotNull null
-            val beaten = row.attr("data-s-beaten").trim().takeIf { it.isNotEmpty() }
-                // Before the club counted, the page says 0 beaten; that's no data, not nobody.
-                ?.takeUnless { it == "0" && periodStart(period)?.isBefore(BEATEN_COUNTED_FROM) == true }
-            val rating = row.attr("data-s-rating").trim().takeIf { it.isNotEmpty() }
-            ClubPick(
-                event = if (period.isEmpty()) type else "$type $period",
-                next = "",
-                title = if (sys.isEmpty()) name else "$name ($sys)",
-                description = "",
-                imageUrl = image,
-                raUrl = "https://retroachievements.org/game/$gameId",
-                guideUrl = "",
-                stats = listOfNotNull(rating?.let { ClubStat("Rating", "$it/10") }, beaten?.let { ClubStat("Beaten", it) }),
-                timesPicked = 1 + more,
-            )
-        }
+    internal fun specialPeriod(period: String, latest: String): String {
+        val year = period.toIntOrNull() ?: return period
+        val date = runCatching { OffsetDateTime.parse(latest.trim()) }.getOrNull() ?: return period
+        return if (date.year == year) "${MONTHS[date.monthValue - 1]} $year" else period
     }
 
     /** "March 2026 and 1 more": a game picked more than once. */
     private val MORE = Regex("""\s+and\s+(\d+)\s+more$""")
 
-    private val RA_IMAGE_ID = Regex("""/img/(\d+)\.[A-Za-z]+$""")
-
     /**
-     * A past game's period in the current picks' wording, so it reads, sorts and ends the same:
+     * An API period label in the app's wording, so it reads, sorts and ends the same:
      * "Nov 15 to 21, 2026" → "November 15 - 21, 2026", "Sep 27 to Oct 3, 2026" →
      * "September 27 - October 3, 2026", "October to December 2026" → "Q4 2026 (Oct 1 - Dec 31)".
      * Months ("July 2024") are already the same. A trailing "and 1 more" is dropped.
@@ -189,118 +161,17 @@ object ClubPage {
      */
     val BEATEN_COUNTED_FROM: LocalDate = LocalDate.of(2026, 6, 28)
 
-    private fun parseCard(card: Element): ClubPick {
-        fun text(selector: String) = card.selectFirst(selector)?.let(::visibleText).orEmpty()
-
-        val stats = card.select(".jrh-pick-card__stat")
-            .mapNotNull(::parseStat)
-            .take(MAX_STATS)
-
-        var raUrl = ""
-        var guideUrl = ""
-        for (link in card.select(".jrh-pick-card__link")) {
-            when (visibleText(link)) {
-                "RetroAchievements" -> raUrl = link.absUrl("href")
-                "Guide" -> guideUrl = link.absUrl("href")
-            }
-        }
-
-        val style = card.selectFirst(".jrh-pick-card__image")?.attr("style").orEmpty()
-        val imageUrl = Regex("""url\(\s*['"]?([^'")]+)['"]?\s*\)""").find(style)?.groupValues?.get(1).orEmpty()
-
-        return ClubPick(
-            // The event label comes first; the "next" label shares its class and adds a modifier.
-            event = text(".jrh-pick-card__label"),
-            next = text(".jrh-pick-card__label--next"),
-            title = text(".jrh-pick-card__title"),
-            description = text(".jrh-pick-card__description"),
-            imageUrl = imageUrl,
-            raUrl = raUrl,
-            guideUrl = guideUrl,
-            stats = stats,
-        )
-    }
-
-    /** Chips read "7.2/10" (rating), "24 beaten", "3 mastered" or "~2.2 hrs to beat". */
-    internal fun parseStat(chip: Element): ClubStat? {
-        val text = visibleText(chip)
-        if (text.isEmpty()) return null
-        if (chip.hasClass("jrh-pick-card__stat--rating")) return ClubStat("Rating", text)
-        if (text.endsWith(" to beat") && text.length > " to beat".length) {
-            return ClubStat("Time to beat", text.removeSuffix(" to beat"))
-        }
-        val space = text.indexOf(' ')
-        if (space < 0) return ClubStat("Stat", text)
-        return ClubStat(text.substring(space + 1).replaceFirstChar { it.uppercase() }, text.substring(0, space))
-    }
-
-    /** Text without the decorative `aria-hidden` emoji and stars, whitespace collapsed. */
-    private fun visibleText(element: Element): String {
-        val copy = element.clone()
-        copy.select("[aria-hidden=true]").remove()
-        return copy.text().trim()
-    }
-
-    // ── When the page changes ────────────────────────────────────────────────
-
     private val MONTHS = listOf(
         "January", "February", "March", "April", "May", "June", "July",
         "August", "September", "October", "November", "December",
     )
-    private val DAY_IN_TEXT = MONTHS.joinToString("|").let { months ->
-        Regex("""($months) (\d{1,2})(?:\s*[-–]\s*(?:($months) )?\d{1,2})?, (\d{4})""")
-    }
-
     /**
-     * When the page next changes, as it announces: the earliest of the countdown's
-     * `data-target`, any date in a "next" line, and the 1st of the month after [fetched]
-     * (monthly picks change then whether or not anything says so). Only times after [fetched]
-     * count.
-     */
-    fun nextChange(html: String, fetched: Instant): Instant? {
-        val doc = Jsoup.parse(html)
-        val candidates = mutableListOf<Instant>()
-
-        doc.selectFirst(".jrh-countdown")?.attr("data-target")?.takeIf { it.isNotEmpty() }?.let { target ->
-            try {
-                candidates += OffsetDateTime.parse(target).toInstant()
-            } catch (_: DateTimeParseException) {
-            }
-        }
-        for (label in doc.select(".jrh-pick-card__label--next")) {
-            dayInText(label.text())?.let { candidates += it }
-        }
-        val today = fetched.atZone(ZoneOffset.UTC).toLocalDate()
-        candidates += today.withDayOfMonth(1).plusMonths(1).atStartOfDay().toInstant(ZoneOffset.UTC)
-
-        return candidates.filter { it.isAfter(fetched) }.minOrNull()
-    }
-
-    /**
-     * The first "<Month> <day>, <year>" in [text], as midnight UTC (the club's countdown runs on
-     * UTC). For a range ("New week starts November 29 - December 5, 2026") it's the range's
-     * start, a year earlier when the range crosses New Year ("December 27 - January 2, 2027").
-     */
-    internal fun dayInText(text: String): Instant? {
-        val m = DAY_IN_TEXT.find(text) ?: return null
-        val (startMonth, day, endMonth, yearText) = m.destructured
-        val month = MONTHS.indexOf(startMonth) + 1
-        val crossesYear = endMonth.isNotEmpty() && MONTHS.indexOf(endMonth) + 1 < month
-        return try {
-            LocalDate.of(yearText.toInt() - if (crossesYear) 1 else 0, month, day.toInt())
-                .atStartOfDay().toInstant(ZoneOffset.UTC)
-        } catch (_: java.time.DateTimeException) {
-            null
-        }
-    }
-
-    /**
-     * When a current pick ends: the date in its "next" line ("New week starts November 22, 2026"),
-     * else the end of its period (a week, month or quarter after it started). Midnight UTC, as
-     * the club's countdown runs. Null for a special with neither.
+     * When a current pick ends: the API's end time, else the end of its period (a week, month or
+     * quarter after it started), midnight UTC as the club's times run. Null for a special with
+     * neither.
      */
     fun endsAt(pick: ClubPick): Instant? {
-        dayInText(pick.next)?.let { return it }
+        pick.endsAt?.let { return it }
         val event = pick.event
         val (type, length) = PERIODS.entries.firstOrNull { event.startsWith(it.key) }?.let { it.key to it.value } ?: return null
         val start = periodStart(event.removePrefix(type).trim()) ?: return null
@@ -314,7 +185,7 @@ object ClubPage {
         "Game of the Season" to { d -> d.plusMonths(3) },
     )
 
-    /** Whether a page fetched at [fetched] can be used at [now] without asking the site. */
+    /** Whether a file fetched at [fetched] can be used at [now] without asking the site. */
     fun cacheIsFresh(now: Instant, fetched: Instant, nextChange: Instant?): Boolean {
         if (fetched.toEpochMilli() <= 0 || now.isBefore(fetched)) return false // clock went backwards
         if (now.toEpochMilli() - fetched.toEpochMilli() >= MAX_CACHE_AGE_MS) return false

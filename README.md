@@ -29,9 +29,10 @@ Not affiliated with Joey’s Retro Handhelds, the Play Retro Games Club or Retro
 
 ## How it works
 
-- **The club's picks** come from the club's page, read the same way as the
-  NextUI Pak. The page is cached, and the app asks the site again only after 6
-  hours or the club's next announced change. Offline, it shows the saved picks.
+- **The club's picks** come from the club's [JSON API](https://www.playretrogamesclub.com/api/)
+  (`current.json` for what's playing, `games.json` for History). Both are cached,
+  and the app asks the site again only after 6 hours or the club's next announced
+  change (a new period, or a vote opening or closing). Offline, it shows the saved picks.
 - **Finding a pick among your ROMs** works by RetroAchievements hash. The app
   checks the ROMs in your folders for that console against RetroAchievements'
   list of known ROMs, so any file name works but only a recognized version
@@ -108,10 +109,6 @@ Not affiliated with Joey’s Retro Handhelds, the Play Retro Games Club or Retro
 
 Ideas we've looked into and set aside for now.
 
-- **A feed from the club's site.** The app reads the club's web page (Joey's Retro
-  Handhelds know). A small JSON feed, if they ever offer one, wouldn't break when the site
-  is redesigned.
-
 - **Start from the auto save state (Resume).** Like the NextUI Pak's X, offer to carry on
   from where you quit. It depends on the emulator:
   - **Joey64** only loads a state when its own library asks: that extra
@@ -145,9 +142,8 @@ Ideas we've looked into and set aside for now.
 ```
 
 Add `-PcatalogueLive=true` to check every entry of the live emulator catalogue,
-or `-PclubPage=/path/to/saved.html` to check the parser against a saved copy of
-the club's page (`-PclubGames=/path/to/games.html` adds its games page, where the
-past picks come from). `-PromFile=/path/to/image -PromConsole=41 -PromHashes=/path/to/list.json`
+or `-PclubCurrent=/path/to/current.json` to check the parser against a saved copy of
+the club's API (`-PclubGames=/path/to/games.json` adds the past picks). `-PromFile=/path/to/image -PromConsole=41 -PromHashes=/path/to/list.json`
 hashes a real disc image (console ID from RetroAchievements; the list is a saved
 `dorequest.php?r=hashlibrary&c=41`) and says whether RetroAchievements recognises it.
 

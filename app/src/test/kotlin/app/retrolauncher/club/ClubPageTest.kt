@@ -1,6 +1,10 @@
 package app.retrolauncher.club
 
 import app.retrolauncher.ui.periodLabel
+import app.retrolauncher.ui.type
+import app.retrolauncher.ui.typeName
+import app.retrolauncher.ui.detailLine
+import app.retrolauncher.ui.showsHackTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,122 +15,162 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.time.Instant
 
-/** Markup shaped like the live page (November 2026), trimmed to two cards. */
+/** The club's API as it was on 2026-12-01, trimmed to a few entries. */
 object ClubFixture {
-    fun card(title: String, event: String, next: String, raId: Int, image: String = "014430") = """
-        <div class="jrh-pick-card"><div class="jrh-pick-card__image" style="background-image:url('https://retroachievements.org/Images/$image.png')"></div>
-        <div class="jrh-pick-card__body"><div class="jrh-pick-card__labels">
-        <span class="jrh-pick-card__label">$event</span>
-        <span class="jrh-pick-card__label jrh-pick-card__label--next">$next</span></div>
-        <div class="jrh-pick-card__top-row"><h2 class="jrh-pick-card__title">$title</h2></div>
-        <div class="jrh-pick-card__stat-row">
-        <span class="jrh-pick-card__stat jrh-pick-card__stat--rating"><span class="jrh-pick-card__rating-star" aria-hidden="true">&#9733;</span>
-        7.2/10                    </span>
-        <span class="jrh-pick-card__stat"><span aria-hidden="true">&#127937;</span>
-        24 beaten                    </span>
-        <span class="jrh-pick-card__stat"><span aria-hidden="true">&#127942;</span> 3 mastered </span>
-        <span class="jrh-pick-card__stat">
-        ~2.2 hrs to beat                    </span></div>
-        <p class="jrh-pick-card__description">The GBA Port of &quot;Alien Hominid&quot;</p>
-        <div class="jrh-pick-card__bottom-row"><div class="jrh-pick-card__links">
-        <a class="jrh-pick-card__link" href="https://retroachievements.org/game/$raId" target="_blank">
-        RetroAchievements                        </a>
-        <a class="jrh-pick-card__link" href="https://gamefaqs.gamespot.com/x/faqs" target="_blank">
-        Guide                        </a></div></div></div></div>
-    """.trimIndent()
+    private fun next(label: String, starts: String, vote: String?) =
+        """{"label": "$label", "starts": "$starts", "vote": ${vote ?: "null"}}"""
 
-    val page = """
-        <html><body>
-        <a class="jrh-countdown" href="#" data-target="2026-11-22T00:00:00+00:00"><span>Next: New Game of the Week!</span></a>
-        <div class="jrh-picks-grid">
-        ${card("Alien Hominid (GBA)", "Game of the Week November 15 - 21, 2026", "New week starts November 22, 2026", 5068)}
-        ${card("Paper Mario (N64)", "Game of the Season Q4 2026 (Oct 1 - Dec 31)", "", 10056, image = "000001")}
-        </div>
-        </body></html>
-    """.trimIndent()
+    fun vote(status: String, ballot: Int = 0, winner: String = "null") =
+        """{"opens": "2026-12-29T00:00:00Z", "closes": "2026-12-31T23:59:00Z", "status": "$status", "ballot_size": $ballot, "winner": $winner}"""
 
-    /** The games page's Past games list (November 2026), trimmed to a few rows. */
-    val pastPage = """
-        <html><body>
-        <section class="flow" aria-labelledby="past-h">
-        <div class="glist"><ul id="game-list" data-page-size="30">
-        ${game("Alien Hominid", "GBA", 5068, "w", "Game of the Week", "Nov 15 to 21, 2026", "48", "6.8")}
-        ${game("Michael Jackson&#39;s Moonwalker", "MD", 263, "w", "Game of the Week", "Sep 27 to Oct 3, 2026", "31", "6.0")}
-        ${game("Super Ghouls &#39;n Ghosts", "SNES", 4817, "x", "Halloween Special", "2026", "24", "6.5")}
-        ${game("Kingdom Hearts", "PS2", 32650, "s", "Game of the Season", "July to September 2026", "23", "8.1")}
-        ${game("Pok&eacute;mon Renegade Platinum", "NDS", 22341, "r", "Romhack of the Month</span><span class=\"tag r\">Romhack of the Month", "March 2026 and 1 more", "0", "")}
-        ${game("Castlevania: Symphony of the Night", "PS1", 11240, "s", "Game of the Season", "April to June 2026", "0", "")}
-        </ul></div></section>
-        </body></html>
-    """.trimIndent()
+    fun playing(
+        event: String, name: String, label: String, starts: String, ends: String, title: String, console: String, raId: Int,
+        next: String = "null", rating: String = "null", beaten: Int = 0, hundred: Int = 0, mastered: Int = 0,
+        hours: String = "null", guide: String = "null",
+    ) = """
+        {"event": "$event", "event_name": "$name", "period": "x", "label": "$label",
+         "starts": "$starts", "ends": "$ends", "title": "$title", "is_hack": false,
+         "console_short": "$console", "retroachievements_id": $raId,
+         "retroachievements_url": "https://retroachievements.org/game/$raId", "hltb_hours": $hours,
+         "guide_url": $guide, "beaten": $beaten, "hundred_percent": $hundred, "mastered": $mastered,
+         "rating": $rating, "ratings": 16, "page": "https://www.playretrogamesclub.com/games/$raId/",
+         "cover": "https://www.playretrogamesclub.com/img/$raId.png", "next": $next, "some_new_field": [1, 2]}
+    """
 
-    fun game(name: String, sys: String, raId: Int, tag: String, type: String, period: String, beaten: String, rating: String) = """
-        <li data-name="$name $sys" data-tags="$tag" data-sys="$sys" data-year="2026"
-            data-s-latest="2026-11-15T00:00:00Z" data-s-beaten="$beaten" data-s-rating="$rating" data-s-name="x">
-          <a class="grow $tag" href="/games/x/">
-            <span class="g-art"><img class="cover " src="/img/$raId.png" width="44" height="44" alt="$name box art" loading="lazy"></span>
-            <span class="g-main">
-              <strong>$name</strong>
-              <span class="g-pick-inline"><span class="tag $tag">$type</span></span>
-              <span class="g-sub">$sys<span class="g-when"> · $period</span></span>
-            </span>
-            <span class="g-pick"><span class="tag $tag">$type</span><span class="g-sub">$period</span></span>
-            <span class="g-n"><b class="num">$beaten</b><span> beaten</span></span>
-            <span class="g-n g-rate"><b class="num">$rating</b><span> rating</span></span>
-          </a>
-        </li>
-    """.trimIndent()
+    fun current(vararg entries: String) = """{"version": 1, "playing": [${entries.joinToString(",")}]}"""
+
+    val week = playing(
+        "gotw", "Game of the Week", "Nov 29 to Dec 5, 2026", "2026-11-29T00:00:00Z", "2026-12-06T00:00:00Z",
+        "Super Punch-Out!!", "SNES", 539, next = next("Dec 6 to 12, 2026", "2026-12-06T00:00:00Z", null),
+        rating = "6.2", beaten = 18, hundred = 2, hours = "3.1", guide = "\"https://gamefaqs.gamespot.com/x/faqs\"",
+    )
+    val season = playing(
+        "gots", "Game of the Season", "October to December 2026", "2026-10-01T00:00:00Z", "2027-01-01T00:00:00Z",
+        "Paper Mario", "N64", 10154, next = next("January to March 2027", "2027-01-01T00:00:00Z", vote("not_open", ballot = 14)),
+        rating = "8.5", beaten = 22, hundred = 1, hours = "23",
+    )
+    val christmas = playing(
+        "christmas", "Christmas Special", "2026", "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z",
+        "Tim Burton's The Nightmare Before Christmas: The Pumpkin King", "GBA", 5080,
+    )
+    val currentJson = current(week, season, christmas)
+
+    private fun pick(event: String, name: String, label: String, starts: String, ends: String) =
+        """{"event": "$event", "event_name": "$name", "period": "x", "label": "$label", "starts": "$starts", "ends": "$ends"}"""
+
+    fun game(title: String, console: String, raId: Int, beaten: Int, rating: String, vararg picks: String) = """
+        {"title": "$title", "is_hack": false, "console": "x", "console_short": "$console", "release_year": "2005",
+         "genre": "x", "developer": "x", "publisher": "x", "retroachievements_id": $raId,
+         "retroachievements_url": "https://retroachievements.org/game/$raId", "hltb_hours": 5.6, "guide_url": null,
+         "beaten": $beaten, "rating": $rating, "page": "https://www.playretrogamesclub.com/games/$raId/",
+         "cover": "https://www.playretrogamesclub.com/img/$raId.png", "picks": [${picks.joinToString(",")}]}
+    """
+
+    val gamesJson = """{"version": 1, "games": [
+        ${game("Alien Hominid", "GBA", 5068, 48, "6.8", pick("gotw", "Game of the Week", "Nov 15 to 21, 2026", "2026-11-15T00:00:00Z", "2026-11-22T00:00:00Z"))},
+        ${game("Michael Jackson's Moonwalker", "MD", 263, 31, "6.0", pick("gotw", "Game of the Week", "Sep 27 to Oct 3, 2026", "2026-09-27T00:00:00Z", "2026-10-04T00:00:00Z"))},
+        ${game("Super Ghouls 'n Ghosts", "SNES", 4817, 24, "6.5", pick("halloween", "Halloween Special", "2026", "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z"))},
+        ${game("Kingdom Hearts", "PS2", 32650, 23, "8.1", pick("gots", "Game of the Season", "July to September 2026", "2026-07-01T00:00:00Z", "2026-10-01T00:00:00Z"))},
+        ${game("Pokémon Renegade Platinum", "NDS", 22341, 0, "null",
+            pick("rhotm", "Romhack of the Month", "March 2026", "2026-03-01T00:00:00Z", "2026-04-01T00:00:00Z"),
+            pick("rhotm", "Romhack of the Month", "August 2024", "2024-08-01T00:00:00Z", "2024-09-01T00:00:00Z"))},
+        ${game("Castlevania: Symphony of the Night", "PS1", 11240, 0, "null", pick("gots", "Game of the Season", "April to June 2026", "2026-04-01T00:00:00Z", "2026-07-01T00:00:00Z"))},
+        {"title": "No picks", "console_short": "GBA", "picks": []}
+    ]}"""
 }
 
-class ClubPageTest {
+class ClubApiTest {
     @Test
-    fun `parses cards`() {
-        val picks = ClubPage.parse(ClubFixture.page)
-        assertEquals(2, picks.size)
+    fun `current picks read like the club's cards`() {
+        val current = ClubApi.parseCurrent(ClubFixture.currentJson)!!
+        val picks = current.picks
+        assertEquals(3, picks.size)
         val p = picks[0]
-        assertEquals("Alien Hominid (GBA)", p.title)
-        assertEquals("Alien Hominid", p.displayTitle)
-        assertEquals("Game of the Week November 15 - 21, 2026", p.event)
-        assertEquals("New week starts November 22, 2026", p.next)
-        assertEquals("The GBA Port of \"Alien Hominid\"", p.description)
-        assertEquals("https://retroachievements.org/Images/014430.png", p.imageUrl)
-        assertEquals("https://retroachievements.org/game/5068", p.raUrl)
+        assertEquals("Super Punch-Out!! (SNES)", p.title)
+        assertEquals("Super Punch-Out!!", p.displayTitle)
+        assertEquals("Game of the Week November 29 - December 5, 2026", p.event)
+        assertEquals("New week starts December 6, 2026", p.next)
+        assertEquals("https://www.playretrogamesclub.com/img/539.png", p.imageUrl)
+        assertEquals("https://retroachievements.org/game/539", p.raUrl)
         assertEquals("https://gamefaqs.gamespot.com/x/faqs", p.guideUrl)
-        assertEquals(5068, p.gameId)
-        assertEquals(RaConsoles.GAMEBOY_ADVANCE, p.console?.id)
+        assertEquals("https://www.playretrogamesclub.com/games/539/", p.pageUrl)
+        assertEquals(539, p.gameId)
+        assertEquals(RaConsoles.SUPER_NINTENDO, p.console?.id)
+        assertEquals(Instant.parse("2026-11-29T00:00:00Z"), p.startsAt)
+        assertEquals(Instant.parse("2026-12-06T00:00:00Z"), p.endsAt)
         assertEquals(
             listOf(
-                ClubStat("Rating", "7.2/10"),
-                ClubStat("Beaten", "24"),
-                ClubStat("Mastered", "3"),
-                ClubStat("Time to beat", "~2.2 hrs"),
+                ClubStat("Rating", "6.2/10"),
+                ClubStat("Beaten", "18"),
+                ClubStat("Completed", "2"),
+                ClubStat("Time to beat", "~3.1 hrs"),
             ),
             p.stats,
         )
-        assertEquals("", picks[1].next)
-        assertEquals(RaConsoles.NINTENDO_64, picks[1].console?.id)
+        assertEquals("Game of the Season Q4 2026 (Oct 1 - Dec 31)", picks[1].event)
+        assertEquals("Voting for January to March 2027 opens December 29, 2026 · 14 games on the ballot", picks[1].next)
+        assertEquals(ClubStat("Time to beat", "~23 hrs"), picks[1].stats.last())
+        // A special is dated by its month; with nothing coming next it has no next line or stats.
+        assertEquals("Christmas Special December 2026", picks[2].event)
+        assertEquals(app.retrolauncher.ui.PickType.SPECIAL, picks[2].type)
+        assertEquals("", picks[2].next)
+        assertEquals(emptyList<ClubStat>(), picks[2].stats)
+        assertEquals("", picks[2].guideUrl)
     }
 
     @Test
-    fun `a changed page finds nothing`() {
-        assertEquals(emptyList<ClubPick>(), ClubPage.parse("<html><div class='picks'>x</div></html>"))
-        // Cards outside the grid don't count either.
-        assertEquals(emptyList<ClubPick>(), ClubPage.parse(ClubFixture.card("X (GBA)", "e", "", 1)))
+    fun `any event that isn't one of the four is a special, whatever it's called`() {
+        val summer = ClubApi.parseCurrent(
+            ClubFixture.current(ClubFixture.playing(
+                "summer", "Summer Event", "2027", "2027-07-01T00:00:00Z", "2027-08-01T00:00:00Z", "Ecco the Dolphin", "MD", 2,
+            )),
+        )!!.picks.single()
+        assertEquals("Summer Event July 2027", summer.event)
+        assertEquals(app.retrolauncher.ui.PickType.SPECIAL, summer.type)
+        assertEquals("Summer Event", summer.typeName)
+        assertEquals("July 2027", summer.periodLabel)
+        // The four regular events keep their own types.
+        assertEquals(app.retrolauncher.ui.PickType.WEEK, ClubApi.parseCurrent(ClubFixture.currentJson)!!.picks[0].type)
+        // A test pick without an API event name isn't a special unless it says so.
+        assertNull(ClubPick("Test pick", "", "X (GBA)", "", "", "", "", emptyList()).type)
     }
 
     @Test
-    fun `next change is the earliest announced time after the fetch`() {
-        val fetched = Instant.parse("2026-11-16T12:00:00Z")
-        // The countdown and the "next" line both say Nov 22; the month end is later.
-        assertEquals(Instant.parse("2026-11-22T00:00:00Z"), ClubPage.nextChange(ClubFixture.page, fetched))
-        // After that, only the 1st of next month is left.
-        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), ClubPage.nextChange(ClubFixture.page, Instant.parse("2026-11-23T00:00:00Z")))
-        assertEquals(Instant.parse("2026-11-28T00:00:00Z"), ClubPage.dayInText("Next month's voting starts November 28, 2026"))
-        assertNull(ClubPage.dayInText("Q4 2026"))
-        // A range's start, not its end
-        assertEquals(Instant.parse("2026-11-29T00:00:00Z"), ClubPage.dayInText("New week starts November 29 - December 5, 2026"))
-        assertEquals(Instant.parse("2026-12-06T00:00:00Z"), ClubPage.dayInText("New week starts December 6 - 12, 2026"))
-        assertEquals(Instant.parse("2026-12-27T00:00:00Z"), ClubPage.dayInText("New week starts December 27 - January 2, 2027"))
+    fun `votes say where they are`() {
+        fun next(vote: String) = ClubApi.parseCurrent(
+            ClubFixture.current(ClubFixture.playing(
+                "gotm", "Game of the Month", "December 2026", "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z", "X", "PS2", 1,
+                next = """{"label": "January 2027", "starts": "2027-01-01T00:00:00Z", "vote": $vote}""",
+            )),
+        )!!.picks.single().next
+        assertEquals("Voting for January 2027 opens December 29, 2026", next(ClubFixture.vote("not_open")))
+        assertEquals("Voting for January 2027 is open until December 31, 2026 · 8 games on the ballot", next(ClubFixture.vote("open", ballot = 8)))
+        assertEquals("Voting for January 2027 has closed", next(ClubFixture.vote("closed")))
+        assertEquals("Next: Ico, from January 1, 2027", next(ClubFixture.vote("closed", winner = "\"Ico\"")))
+        assertEquals(
+            "Next: Ico (PS2), from January 1, 2027",
+            next(ClubFixture.vote("closed", winner = """{"title": "Ico", "console_short": "PS2"}""")),
+        )
+    }
+
+    @Test
+    fun `the next change is the first announced time after the fetch`() {
+        val changes = ClubApi.parseCurrent(ClubFixture.currentJson)!!.changes
+        assertEquals(Instant.parse("2026-12-06T00:00:00Z"), ClubApi.nextChange(changes, Instant.parse("2026-12-01T12:00:00Z")))
+        // Then the vote opening, then its close (plus a little, for the winner to be written).
+        assertEquals(Instant.parse("2026-12-29T00:00:00Z"), ClubApi.nextChange(changes, Instant.parse("2026-12-06T00:00:00Z")))
+        assertEquals(Instant.parse("2027-01-01T00:00:00Z"), ClubApi.nextChange(changes, Instant.parse("2026-12-29T00:00:00Z")))
+        assertEquals(Instant.parse("2027-01-01T00:01:00Z"), ClubApi.nextChange(changes, Instant.parse("2027-01-01T00:00:00Z")))
+        assertNull(ClubApi.nextChange(changes, Instant.parse("2027-02-01T00:00:00Z")))
+    }
+
+    @Test
+    fun `anything that isn't the API finds nothing`() {
+        assertNull(ClubApi.parseCurrent("<html>not json</html>"))
+        assertNull(ClubApi.parseCurrent("""{"version": 1}"""))
+        assertEquals(emptyList<ClubPick>(), ClubApi.parseCurrent(ClubFixture.current())!!.picks)
+        assertEquals(emptyList<ClubPick>(), ClubApi.parseGames("""{"version": 1}"""))
+        assertEquals(emptyList<ClubPick>(), ClubApi.parseGames("[]"))
     }
 
     @Test
@@ -145,17 +189,17 @@ class ClubRepositoryTest {
     val tmp = TemporaryFolder()
 
     private class FakeSite : ClubHttp {
-        var body = ClubFixture.page
+        var body = ClubFixture.currentJson
         var etag = "\"v1\""
-        var pastBody = ClubFixture.pastPage
+        var pastBody = ClubFixture.gamesJson
         var pastEtag = "\"p1\""
         var offline = false
         var pastOffline = false
-        val requests = mutableListOf<String?>() // the ETag sent with each request for the club page
-        val pastRequests = mutableListOf<String?>() // and for the games page
+        val requests = mutableListOf<String?>() // the ETag sent with each request for current.json
+        val pastRequests = mutableListOf<String?>() // and for games.json
 
         override fun get(url: String, etag: String?): ClubHttp.Response {
-            val past = url == ClubPage.PAST_URL
+            val past = url == ClubApi.GAMES_URL
             (if (past) pastRequests else requests) += etag
             if (offline || (past && pastOffline)) throw IOException("offline")
             val (body, current) = if (past) pastBody to pastEtag else body to this.etag
@@ -164,16 +208,25 @@ class ClubRepositoryTest {
     }
 
     private val site = FakeSite()
-    private var now = Instant.parse("2026-11-16T12:00:00Z")
+    private var now = Instant.parse("2026-12-01T12:00:00Z")
     private fun repo() = ClubRepository(tmp.root, site) { now }
 
     @Test
-    fun `fresh page is used without the network`() {
-        assertEquals(2, (repo().load() as ClubResult.Ok).picks.size)
+    fun `fresh picks are used without the network`() {
+        assertEquals(3, (repo().load() as ClubResult.Ok).picks.size)
         assertEquals(listOf<String?>(null), site.requests)
         now = now.plusSeconds(3600)
-        assertEquals(2, (repo().load() as ClubResult.Ok).picks.size)
+        assertEquals(3, (repo().load() as ClubResult.Ok).picks.size)
         assertEquals(1, site.requests.size)
+    }
+
+    @Test
+    fun `the next announced change makes saved picks stale`() {
+        now = Instant.parse("2026-12-05T22:00:00Z")
+        repo().load()
+        now = Instant.parse("2026-12-06T00:00:01Z") // a new week, well within 6 hours
+        repo().load()
+        assertEquals(listOf(null, "\"v1\""), site.requests)
     }
 
     @Test
@@ -189,7 +242,7 @@ class ClubRepositoryTest {
     }
 
     @Test
-    fun `offline falls back to the saved page`() {
+    fun `offline falls back to the saved picks`() {
         repo().load()
         site.offline = true
         val r = repo().load(force = true) as ClubResult.Ok
@@ -198,43 +251,52 @@ class ClubRepositoryTest {
     }
 
     @Test
-    fun `a page that doesn't parse isn't saved`() {
+    fun `a file that doesn't parse isn't saved`() {
         repo().load()
-        site.body = "<html>redesigned</html>"
+        site.body = "<html>down for maintenance</html>"
         site.etag = "\"v2\""
         assertEquals(ClubResult.ParseError, repo().load(force = true))
         site.offline = true
-        assertEquals(2, (repo().load(force = true) as ClubResult.Ok).picks.size) // old page still there
+        assertEquals(3, (repo().load(force = true) as ClubResult.Ok).picks.size) // old file still there
     }
 
     @Test
-    fun `past picks come from the games page, saved and revalidated beside the club page`() {
-        assertEquals(5, (repo().load() as ClubResult.Ok).past.size)
+    fun `pages saved before the API are cleared`() {
+        java.io.File(tmp.root, "club.html").writeText("<html></html>")
+        java.io.File(tmp.root, "games.html").writeText("<html></html>")
+        repo().load()
+        assertFalse(java.io.File(tmp.root, "club.html").exists())
+        assertFalse(java.io.File(tmp.root, "games.html").exists())
+    }
+
+    @Test
+    fun `past picks come from games json, saved and revalidated beside the current picks`() {
+        assertEquals(6, (repo().load() as ClubResult.Ok).past.size)
         assertEquals(listOf<String?>(null), site.pastRequests)
         now = now.plusSeconds(3600)
-        assertEquals(5, (repo().load() as ClubResult.Ok).past.size) // fresh: from disk
+        assertEquals(6, (repo().load() as ClubResult.Ok).past.size) // fresh: from disk
         assertEquals(1, site.pastRequests.size)
         repo().load(force = true)
         assertEquals(listOf(null, "\"p1\""), site.pastRequests)
         site.offline = true
-        assertEquals(5, (repo().load(force = true) as ClubResult.Ok).past.size)
+        assertEquals(6, (repo().load(force = true) as ClubResult.Ok).past.size)
     }
 
     @Test
-    fun `a games page that fails or changes keeps the saved past picks`() {
+    fun `a games file that fails or changes keeps the saved past picks`() {
         repo().load()
         site.pastOffline = true
         val r = repo().load(force = true) as ClubResult.Ok
-        assertEquals(2, r.picks.size)
-        assertEquals(5, r.past.size)
+        assertEquals(3, r.picks.size)
+        assertEquals(6, r.past.size)
         site.pastOffline = false
         site.pastBody = "<html>redesigned</html>"
         site.pastEtag = "\"p2\""
-        assertEquals(5, (repo().load(force = true) as ClubResult.Ok).past.size)
-        // With nothing saved, a missing games page means no past picks, not a failed load.
+        assertEquals(6, (repo().load(force = true) as ClubResult.Ok).past.size)
+        // With nothing saved, a missing games file means no past picks, not a failed load.
         site.pastOffline = true
         val fresh = ClubRepository(tmp.newFolder(), site) { now }.load() as ClubResult.Ok
-        assertEquals(2, fresh.picks.size)
+        assertEquals(3, fresh.picks.size)
         assertEquals(emptyList<ClubPick>(), fresh.past)
     }
 }
@@ -256,22 +318,21 @@ class RaConsolesTest {
     }
 }
 
-/** Opt-in: parses real saved copies of the club page (`-PclubPage=...`) and games page (`-PclubGames=...`). */
-class SavedClubPageTest {
+/** Opt-in: parses real saved copies of the API's current.json (`-PclubCurrent=...`) and games.json (`-PclubGames=...`). */
+class SavedClubApiTest {
     @Test
-    fun `a real saved page parses`() {
-        val path = System.getProperty("club.page").orEmpty()
-        org.junit.Assume.assumeTrue("no saved page given", path.isNotEmpty())
-        val html = java.io.File(path).readText()
-        val picks = ClubPage.parse(html)
-        for (p in picks) println("${p.event} | ${p.title} | console=${p.console?.name} game=${p.gameId} | ${p.stats} | ${p.imageUrl}")
+    fun `real saved files parse`() {
+        val path = System.getProperty("club.current").orEmpty()
+        org.junit.Assume.assumeTrue("no saved file given", path.isNotEmpty())
+        val current = ClubApi.parseCurrent(java.io.File(path).readText())!!
+        for (p in current.picks) println("${p.event} | ${p.next} | ${p.title} | console=${p.console?.name} game=${p.gameId} | ${p.stats}")
         val pastPath = System.getProperty("club.games").orEmpty()
-        val past = if (pastPath.isEmpty()) emptyList() else ClubPage.parsePast(java.io.File(pastPath).readText())
+        val past = if (pastPath.isEmpty()) emptyList() else ClubApi.parseGames(java.io.File(pastPath).readText())
         println("past picks: ${past.size}; first: ${past.firstOrNull()?.let { it.event + " | " + it.title }}; unknown consoles: ${past.filter { it.console == null }.map { it.title }}")
-        if (pastPath.isNotEmpty()) assertTrue(past.isNotEmpty() && past.all { it.console != null && it.gameId > 0 })
-        println("next change after now: ${ClubPage.nextChange(html, Instant.now())}")
-        assertTrue(picks.isNotEmpty())
-        assertTrue(picks.all { it.console != null && it.gameId > 0 && it.raUrl.isNotEmpty() })
+        if (pastPath.isNotEmpty()) assertTrue(past.isNotEmpty() && past.all { it.console != null && it.gameId > 0 && it.type != null })
+        println("next change after now: ${ClubApi.nextChange(current.changes, Instant.now())}")
+        assertTrue(current.picks.isNotEmpty())
+        assertTrue(current.picks.all { it.console != null && it.gameId > 0 && it.type != null && it.endsAt != null })
     }
 }
 
@@ -337,13 +398,15 @@ class StatsOrderTest {
 }
 
 class PastPicksParseTest {
+    private val past = ClubApi.parseGames(ClubFixture.gamesJson)
+
     @Test
-    fun `past games parse newest first, specials left out`() {
-        val past = ClubPage.parsePast(ClubFixture.pastPage)
+    fun `past games parse newest first, specials included`() {
         assertEquals(
             listOf(
                 "Game of the Week November 15 - 21, 2026" to "Alien Hominid (GBA)",
                 "Game of the Week September 27 - October 3, 2026" to "Michael Jackson's Moonwalker (MD)",
+                "Halloween Special October 2026" to "Super Ghouls 'n Ghosts (SNES)",
                 "Game of the Season Q3 2026 (Jul 1 - Sep 30)" to "Kingdom Hearts (PS2)",
                 "Romhack of the Month March 2026" to "Pokémon Renegade Platinum (NDS)",
                 "Game of the Season Q2 2026 (Apr 1 - Jun 30)" to "Castlevania: Symphony of the Night (PS1)",
@@ -351,37 +414,51 @@ class PastPicksParseTest {
             past.map { it.event to it.title },
         )
         // Before the club counted, "0 beaten" means no data, so there's no Beaten stat.
-        assertEquals(emptyList<ClubStat>(), past.last().stats)
-        assertEquals(listOf(ClubStat("Rating", "8.1/10"), ClubStat("Beaten", "23")), past[2].stats)
+        assertEquals(listOf(ClubStat("Time to beat", "~5.6 hrs")), past.last().stats)
+        assertEquals(listOf(ClubStat("Rating", "8.1/10"), ClubStat("Beaten", "23"), ClubStat("Time to beat", "~5.6 hrs")), past[3].stats)
         val alien = past[0]
         assertEquals(5068, alien.gameId)
         assertEquals("https://retroachievements.org/game/5068", alien.raUrl)
         assertEquals(RaConsoles.GAMEBOY_ADVANCE, alien.console?.id)
         assertEquals("Alien Hominid", alien.displayTitle)
         assertEquals("https://www.playretrogamesclub.com/img/5068.png", alien.imageUrl)
+        assertEquals(Instant.parse("2026-11-22T00:00:00Z"), alien.endsAt)
         assertEquals(RaConsoles.MEGA_DRIVE, past[1].console?.id)
         assertEquals("2026-09-27", ClubPage.periodStart(past[1].event.removePrefix("Game of the Week").trim()).toString())
     }
 
     @Test
     fun `a repeat pick counts its picks and seasons show without their days`() {
-        val past = ClubPage.parsePast(ClubFixture.pastPage)
-        assertEquals(listOf(1, 1, 1, 2, 1), past.map { it.timesPicked })
-        assertEquals("Romhack of the Month March 2026", past[3].eventLabel)
-        assertEquals("Game of the Season Q3 2026", past[2].eventLabel)
-        assertEquals("March 2026 and 1 more", past[3].periodLabel)
-        assertEquals("Q3 2026", past[2].periodLabel)
+        assertEquals(listOf(1, 1, 1, 1, 2, 1), past.map { it.timesPicked })
+        assertEquals("Romhack of the Month March 2026", past[4].eventLabel)
+        assertEquals("Game of the Season Q3 2026", past[3].eventLabel)
+        assertEquals("March 2026 and 1 more", past[4].periodLabel)
+        assertEquals("Q3 2026", past[3].periodLabel)
     }
 
     @Test
-    fun `every console the games page uses is known`() {
+    fun `specials are one type, named for their occasion, dated by their start`() {
+        val special = past[2]
+        assertEquals(app.retrolauncher.ui.PickType.SPECIAL, special.type)
+        assertEquals("October 2026", special.periodLabel)
+        assertEquals("2026-10-01", ClubPage.periodStart("October 2026").toString())
+        assertEquals("Christmas Special", ClubPage.specialName("Christmas Special December 2026"))
+        assertNull(ClubPage.specialName("Game of the Month December 2026"))
+        // Without a matching start date, the year is all there is.
+        assertEquals("2025", ClubPage.specialPeriod("2025", "2026-10-01T00:00:00Z"))
+        assertEquals("2026", ClubPage.specialPeriod("2026", ""))
+        assertEquals("December 2026", ClubPage.specialPeriod("2026", "2026-12-01T00:00:00Z"))
+    }
+
+    @Test
+    fun `every console the club uses is known`() {
         for (sys in listOf("Arcade", "DC", "GB", "GBA", "GBC", "GC", "MD", "N64", "NDS", "NES", "PCE", "PS1", "PS2", "PSP", "SMS", "SNES", "Wii")) {
             assertTrue(sys, RaConsoles.fromTitle("Game ($sys)") != null)
         }
     }
 
     @Test
-    fun `past periods read like the current picks`() {
+    fun `API period labels read in the app's wording`() {
         assertEquals("November 15 - 21, 2026", ClubPage.pastPeriod("Nov 15 to 21, 2026"))
         assertEquals("August 30 - September 5, 2026", ClubPage.pastPeriod("Aug 30 to Sep 5, 2026"))
         assertEquals("December 28 - January 3, 2027", ClubPage.pastPeriod("Dec 28 to Jan 3, 2027"))
@@ -392,10 +469,6 @@ class PastPicksParseTest {
         assertEquals("2026", ClubPage.pastPeriod("2026"))
     }
 
-    @Test
-    fun `a page without past winners has none`() {
-        assertEquals(emptyList<ClubPick>(), ClubPage.parsePast("<html><body></body></html>"))
-    }
 }
 
 class PeriodStartTest {
@@ -421,15 +494,17 @@ class PastFilterTest {
     private val romhack = row("Romhack of the Month October 2026", "C (SNES)")
     private val season = row("Game of the Season Q3 2026 (Jul 1 - Sep 30)", "D (N64)", app.retrolauncher.ui.PickState.UNKNOWN)
     private val oldWeek = row("Game of the Week October 4 - 10, 2026", "E (NES)", app.retrolauncher.ui.PickState.MISSING)
-    private val all = listOf(season, oldWeek, romhack, week, month)
+    private val special = row("Halloween Special October 2026", "F (SNES)", app.retrolauncher.ui.PickState.MISSING)
+    private val all = listOf(season, oldWeek, romhack, special, week, month)
 
     private fun titles(filter: app.retrolauncher.ui.PastFilter) =
         app.retrolauncher.ui.applyPastFilter(all, filter).map { it.pick.title.first() }.joinToString("")
 
     @Test
     fun `merged newest first, oldest first reverses`() {
-        assertEquals("AEBCD", titles(app.retrolauncher.ui.PastFilter()))
-        assertEquals("DCBEA", titles(app.retrolauncher.ui.PastFilter(sort = app.retrolauncher.ui.PastSort.OLDEST)))
+        // On the same start date, month before romhack before special.
+        assertEquals("AEBCFD", titles(app.retrolauncher.ui.PastFilter()))
+        assertEquals("DFCBEA", titles(app.retrolauncher.ui.PastFilter(sort = app.retrolauncher.ui.PastSort.OLDEST)))
     }
 
     @Test
@@ -438,7 +513,8 @@ class PastFilterTest {
         assertEquals("AE", titles(weeks))
         assertEquals("B", titles(app.retrolauncher.ui.PastFilter(rom = app.retrolauncher.ui.RomFilter.HAVE)))
         // Still checking (C) shows under neither; an unsupported console counts as missing.
-        assertEquals("AED", titles(app.retrolauncher.ui.PastFilter(rom = app.retrolauncher.ui.RomFilter.MISSING)))
+        assertEquals("AEFD", titles(app.retrolauncher.ui.PastFilter(rom = app.retrolauncher.ui.RomFilter.MISSING)))
+        assertEquals("F", titles(app.retrolauncher.ui.PastFilter(types = setOf(app.retrolauncher.ui.PickType.SPECIAL))))
         // From Any, a type shows only that type; turning off the last one goes back to Any.
         assertEquals(weeks, app.retrolauncher.ui.PastFilter().toggle(app.retrolauncher.ui.PickType.WEEK))
         assertEquals(app.retrolauncher.ui.PastFilter(), weeks.toggle(app.retrolauncher.ui.PickType.WEEK))
@@ -482,6 +558,8 @@ class PastFilterSaveAndSurpriseTest {
         assertEquals(filter, app.retrolauncher.ui.PastFilter.decode(filter.encode()))
         assertEquals(app.retrolauncher.ui.PastFilter(), app.retrolauncher.ui.PastFilter.decode(null))
         assertEquals(app.retrolauncher.ui.PastFilter(), app.retrolauncher.ui.PastFilter.decode("sort=WHATEVER;types=;junk"))
+        // "Any", saved before specials had a type, still means every type.
+        assertEquals(app.retrolauncher.ui.PastFilter(), app.retrolauncher.ui.PastFilter.decode("types=WEEK,MONTH,ROMHACK,SEASON"))
     }
 
     @Test
@@ -531,13 +609,15 @@ class TimeLeftTest {
     private fun utc(text: String) = Instant.parse(text)
 
     @Test
-    fun `a pick ends at its next line's date, else its period's end`() {
-        assertEquals(utc("2026-11-22T00:00:00Z"), ClubPage.endsAt(pick("Game of the Week November 15 - 21, 2026", "New week starts November 22, 2026")))
-        assertEquals(utc("2026-11-29T00:00:00Z"), ClubPage.endsAt(pick("Game of the Week November 22 - 28, 2026", "New week starts November 29 - December 5, 2026")))
+    fun `a pick ends when the API says, else at its period's end`() {
         assertEquals(utc("2026-11-22T00:00:00Z"), ClubPage.endsAt(pick("Game of the Week November 15 - 21, 2026")))
         assertEquals(utc("2026-12-01T00:00:00Z"), ClubPage.endsAt(pick("Romhack of the Month November 2026")))
         assertEquals(utc("2027-01-01T00:00:00Z"), ClubPage.endsAt(pick("Game of the Season Q4 2026 (Oct 1 - Dec 31)")))
         assertNull(ClubPage.endsAt(pick("Halloween Special")))
+        // The API's end wins, even over a next line about a vote's date.
+        val api = ClubApi.parseCurrent(ClubFixture.currentJson)!!.picks
+        assertEquals(utc("2027-01-01T00:00:00Z"), ClubPage.endsAt(api[1]))
+        assertEquals(utc("2027-01-01T00:00:00Z"), ClubPage.endsAt(api[2])) // a special too
     }
 
     @Test
@@ -548,5 +628,62 @@ class TimeLeftTest {
         assertEquals("Last day", app.retrolauncher.ui.timeLeftLabel(end, utc("2026-11-21T03:00:00Z")))
         assertNull(app.retrolauncher.ui.timeLeftLabel(end, utc("2026-11-22T00:00:01Z")))
         assertNull(app.retrolauncher.ui.timeLeftLabel(null, end))
+    }
+}
+
+class GameDetailsTest {
+    private fun game(title: String, genre: String?, year: String?, hack: Boolean = false, event: String = "gotw") = """
+        {"title": "$title", "is_hack": $hack, "console_short": "SNES", "release_year": ${year?.let { "\"$it\"" } ?: "null"},
+         "genre": ${genre?.let { "\"$it\"" } ?: "null"}, "retroachievements_id": ${title.length},
+         "picks": [{"event": "$event", "event_name": "${if (event == "rhotm") "Romhack of the Month" else "Game of the Week"}",
+                    "label": "Nov 15 to 21, 2026", "starts": "2026-11-15T00:00:00Z", "ends": "2026-11-22T00:00:00Z"}]}
+    """
+
+    private val games = ClubApi.parseGames(
+        """{"version": 1, "games": [${listOf(
+            game("Metroid", "Action", "1986"),
+            game("Zelda", "Adventure", "c. 1991"),
+            game("Alien", null, null),
+            game("Banjo Hack", "Platformer", "2023", hack = true),
+            game("Rogue Dawn", "Action", "2017", hack = true, event = "rhotm"),
+        ).joinToString(",")}]}""",
+    )
+
+    @Test
+    fun `genre, release year and romhacks come from games json`() {
+        val metroid = games[0]
+        assertEquals("Action", metroid.genre)
+        assertEquals(1986, metroid.releaseYear)
+        assertEquals(1991, games[1].releaseYear) // the year inside the text
+        assertEquals("", games[2].genre)
+        assertNull(games[2].releaseYear)
+        assertFalse(metroid.isHack)
+        assertTrue(games[3].isHack)
+        // "Romhack" beside the console, unless the pick's type already says so.
+        assertEquals("SNES · Romhack · Platformer · 2023", games[3].detailLine())
+        assertFalse(games[4].showsHackTag)
+    }
+
+    @Test
+    fun `current picks borrow genre and year from games json, and count their ratings`() {
+        val current = ClubApi.parseCurrent(ClubFixture.currentJson)!!.picks
+        assertEquals(16, current[0].ratings)
+        assertNull(current[2].ratings) // no rating, so no count
+        assertEquals("", current[0].genre)
+        val past = listOf(ClubPick("e", "", "Super Punch-Out!! (SNES)", "", "", "https://retroachievements.org/game/539", "", emptyList(), genre = "Sports", releaseYear = 1994))
+        val detailed = ClubApi.withDetails(current, past)
+        assertEquals("Sports", detailed[0].genre)
+        assertEquals(1994, detailed[0].releaseYear)
+        assertEquals(current[1], detailed[1]) // no match, unchanged
+    }
+
+    @Test
+    fun `history sorts by genre and by release year`() {
+        val rows = games.map { app.retrolauncher.ui.PickRow(it) }
+        fun titles(sort: app.retrolauncher.ui.PastSort) =
+            app.retrolauncher.ui.applyPastFilter(rows, app.retrolauncher.ui.PastFilter(sort = sort)).map { it.pick.displayTitle }
+        assertEquals(listOf("Metroid", "Rogue Dawn", "Zelda", "Banjo Hack", "Alien"), titles(app.retrolauncher.ui.PastSort.GENRE))
+        assertEquals(listOf("Banjo Hack", "Rogue Dawn", "Zelda", "Metroid", "Alien"), titles(app.retrolauncher.ui.PastSort.RELEASE_NEWEST))
+        assertEquals(listOf("Metroid", "Zelda", "Rogue Dawn", "Banjo Hack", "Alien"), titles(app.retrolauncher.ui.PastSort.RELEASE_OLDEST))
     }
 }

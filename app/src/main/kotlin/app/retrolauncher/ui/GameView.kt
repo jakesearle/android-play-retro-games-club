@@ -148,6 +148,7 @@ fun GameView(
             add(MenuItem("Emulator…", player?.let { "Plays in ${it.label}" }) { pickerOpen = true })
         }
         if (pick.gameId > 0) add(MenuItem("Mark as…", mark?.let { "Marked: ${it.label}" }) { markOpen = true })
+        if (pick.pageUrl.isNotEmpty()) add(MenuItem("Club page", "The game on the club's site") { onOpenUrl(pick.pageUrl) })
     }
     val firstButton = remember { FocusRequester() }
     // The page below the header scrolls as one, box art, buttons and text together.
@@ -193,7 +194,7 @@ fun GameView(
             }
             Column(Modifier.weight(1f).padding(start = 20.dp)) {
                 Text(pick.displayTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-                Text(pick.consoleName(), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                Text(pick.detailLine(), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
                 if (pick.next.isNotEmpty()) {
                     Text(pick.next, fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
                 }
@@ -212,7 +213,12 @@ fun GameView(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(stat.value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(" ${stat.key}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                                val label = if (stat.key == "Rating" && pick.ratings != null) {
+                                    "from ${pick.ratings} rating${if (pick.ratings == 1) "" else "s"}"
+                                } else {
+                                    stat.key
+                                }
+                                Text(" $label", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                             }
                         }
                     }

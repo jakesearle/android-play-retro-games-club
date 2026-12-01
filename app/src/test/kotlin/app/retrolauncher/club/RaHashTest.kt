@@ -122,7 +122,7 @@ class ClubFinderTest {
 
     private val gameRom = Random(7).nextBytes(64 * 1024)
     private val otherRom = Random(8).nextBytes(64 * 1024)
-    private val pick = ClubPage.parse(ClubFixture.page)[0] // Alien Hominid (GBA), game 5068
+    private val pick = ClubApi.parseGames(ClubFixture.gamesJson)[0] // Alien Hominid (GBA), game 5068
 
     private val files = mutableMapOf<String, Rom>()
     private var online = true

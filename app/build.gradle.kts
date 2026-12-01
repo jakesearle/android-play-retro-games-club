@@ -61,9 +61,9 @@ android {
 
     testOptions {
         unitTests.all {
-            // ./gradlew :app:testDebugUnitTest -PclubPage=/path/to/saved.html checks the parser on a real page.
-            it.systemProperty("club.page", project.findProperty("clubPage") ?: "")
-            // -PclubGames=/path/to/games.html does the same for the games page's past picks.
+            // ./gradlew :app:testDebugUnitTest -PclubCurrent=/path/to/current.json checks the parser on a real file.
+            it.systemProperty("club.current", project.findProperty("clubCurrent") ?: "")
+            // -PclubGames=/path/to/games.json does the same for the past picks.
             it.systemProperty("club.games", project.findProperty("clubGames") ?: "")
             // -PdiscFile=/path/to/game.chd checks the disc reader and PS1 hash on a real image.
             it.systemProperty("disc.file", project.findProperty("discFile") ?: "")
@@ -123,7 +123,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.jsoup)
     implementation(libs.xz)
     implementation(libs.commons.compress) // reading .7z ROMs
     // Zstandard for RVZ GameCube images: the Android build (native libraries) in the app, the

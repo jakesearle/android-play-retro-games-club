@@ -14,6 +14,12 @@ enum class PastSort(val label: String) {
     /** Most RetroAchievements players first (signed in only). */
     MOST_POPULAR("Most popular"),
     TITLE("Title A–Z"),
+    /** Grouped by genre (A–Z), titles A–Z within each; games without one last. */
+    GENRE("Genre A–Z"),
+    /** The newest games first, by when they came out. */
+    RELEASE_NEWEST("Newest release"),
+    /** The oldest games first, by when they came out. */
+    RELEASE_OLDEST("Oldest release"),
 }
 
 enum class RomFilter(val label: String) { ANY("Any"), HAVE("Have ROM"), MISSING("Missing ROM") }
@@ -81,7 +87,9 @@ data class PastFilter(
             return PastFilter(
                 sort = PastSort.entries.firstOrNull { it.name == fields["sort"] } ?: default.sort,
                 types = fields["types"]?.split(',')?.mapNotNull { n -> PickType.entries.firstOrNull { it.name == n } }
-                    ?.toSet()?.ifEmpty { null } ?: default.types,
+                    ?.toSet()?.ifEmpty { null }
+                    // Saved before specials had a type, all four regular types was "Any".
+                    ?.takeUnless { it == PickType.REGULAR.toSet() } ?: default.types,
                 rom = RomFilter.entries.firstOrNull { it.name == fields["rom"] } ?: default.rom,
                 console = fields["console"]?.toIntOrNull(),
                 completion = CompletionFilter.entries.firstOrNull { it.name == fields["completion"] } ?: default.completion,
@@ -104,15 +112,36 @@ data class PastFilter(
     }
 }
 
-/** The pick's type, from the start of its event ("Game of the Week November 8 - 14, 2026"). */
-internal val ClubPick.type: PickType? get() = PickType.entries.firstOrNull { event.startsWith(it.label) }
+/**
+ * The pick's type, from the start of its event ("Game of the Week November 8 - 14, 2026"). Any
+ * other club event ("Christmas Special", "Summer Event") is a [PickType.SPECIAL]; a test pick
+ * without an API event name is one only if it says "… Special".
+ */
+internal val ClubPick.type: PickType?
+    get() = PickType.REGULAR.firstOrNull { event.startsWith(it.label) }
+        ?: PickType.SPECIAL.takeIf { eventName.isNotEmpty() || ClubPage.specialName(event) != null }
+
+/** The start of the event that names the pick's type: "Game of the Week", "Halloween Special". */
+internal val ClubPick.typeName: String?
+    get() = eventName.ifEmpty { null }
+        ?: PickType.REGULAR.firstOrNull { event.startsWith(it.label) }?.label ?: ClubPage.specialName(event)
+
+/** Says "Romhack" beside the console, except where the pick's type already says so. */
+internal val ClubPick.showsHackTag: Boolean get() = isHack && type != PickType.ROMHACK
+
+/** The console, then whether it's a romhack: "Nintendo 64 · Romhack". */
+internal fun ClubPick.consoleLine(): String = consoleName() + if (showsHackTag) " · Romhack" else ""
+
+/** [consoleLine], then the genre and release year: "Game Boy Advance · Metroidvania · 2005". */
+internal fun ClubPick.detailLine(): String =
+    listOfNotNull(consoleLine(), genre.ifEmpty { null }, releaseYear?.toString()).joinToString(" · ")
 
 /** When the pick ran, without its type: "November 8 - 14, 2026". */
-internal val ClubPick.period: String get() = type?.let { event.removePrefix(it.label).trim() } ?: event
+internal val ClubPick.period: String get() = typeName?.let { event.removePrefix(it).trim() } ?: event
 
 /** When the pick ran, for its History card: "Q4 2026", "March 2026 and 1 more". */
 internal val ClubPick.periodLabel: String
-    get() = (type?.let { eventLabel.removePrefix(it.label).trim() } ?: eventLabel) +
+    get() = (typeName?.let { eventLabel.removePrefix(it).trim() } ?: eventLabel) +
         if (timesPicked > 1) " and ${timesPicked - 1} more" else ""
 
 /** A ROM was found for the pick (whether or not it can be played yet). */
@@ -159,9 +188,12 @@ internal fun applyPastFilter(
     /** Your own marks by game ID, for the completion filter. */
     marks: Map<Int, PickMark> = emptyMap(),
 ): List<PickRow> {
-    val byDate = compareBy<PickRow, java.time.LocalDate?>(nullsFirst()) { ClubPage.periodStart(it.pick.period) }
+    val byDate = compareBy<PickRow, java.time.LocalDate?>(nullsFirst()) {
+        it.pick.startsAt?.atZone(java.time.ZoneOffset.UTC)?.toLocalDate() ?: ClubPage.periodStart(it.pick.period)
+    }
         .thenByDescending { it.pick.type?.ordinal ?: Int.MAX_VALUE }
     val newest = byDate.reversed()
+    val byTitle = compareBy<PickRow, String>(String.CASE_INSENSITIVE_ORDER) { it.pick.displayTitle }
     val order = when (filter.sort) {
         PastSort.NEWEST -> newest
         PastSort.OLDEST -> byDate
@@ -171,7 +203,12 @@ internal fun applyPastFilter(
         PastSort.LEAST_BEATEN -> compareBy<PickRow> { it.pick.beaten ?: Int.MAX_VALUE }.then(newest)
         // Picks whose count hasn't loaded yet go last.
         PastSort.MOST_POPULAR -> compareByDescending<PickRow> { players[it.pick.gameId] ?: -1 }.then(newest)
-        PastSort.TITLE -> compareBy<PickRow, String>(String.CASE_INSENSITIVE_ORDER) { it.pick.displayTitle }.then(newest)
+        PastSort.TITLE -> byTitle.then(newest)
+        // Games without a genre or year go last.
+        PastSort.GENRE -> compareBy<PickRow> { it.pick.genre.isEmpty() }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.pick.genre }.then(byTitle).then(newest)
+        PastSort.RELEASE_NEWEST -> compareByDescending<PickRow> { it.pick.releaseYear ?: Int.MIN_VALUE }.then(byTitle).then(newest)
+        PastSort.RELEASE_OLDEST -> compareBy<PickRow> { it.pick.releaseYear ?: Int.MAX_VALUE }.then(byTitle).then(newest)
     }
     return past.sortedWith(order).filter { row ->
         row.pick.type in filter.types &&
