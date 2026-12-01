@@ -243,8 +243,8 @@ fun MenuDialog(
                     RowText(
                         "Console name region: " + (region?.title ?: "Automatic (${shown.title})"),
                         f,
-                        "Press A to change. Shows " + RaConsoles.name(RaConsoles.MEGA_DRIVE, shown) + " and " +
-                            RaConsoles.name(RaConsoles.PC_ENGINE, shown) + ".",
+                        "Press A to change. Shows " + RaConsoles.names(RaConsoles.MEGA_DRIVE, shown)?.full + " and " +
+                            RaConsoles.names(RaConsoles.PC_ENGINE, shown)?.full + ".",
                     )
                 }
             }
@@ -348,7 +348,7 @@ fun GetEmulatorDialog(vm: ClubViewModel, row: PickRow, onOpenLink: (String, Stri
     val result by produceState<Suggestions>(Suggestions.Loading, row) {
         value = vm.emulatorSuggestions(row)?.let { Suggestions.Loaded(it) } ?: Suggestions.Failed
     }
-    PadDialog(title = "Get an emulator for ${row.pick.consoleName()}", onDismiss = onDismiss, focus = first, wide = true) {
+    PadDialog(title = "Get an emulator for ${row.pick.consoleFullName()}", onDismiss = onDismiss, focus = first, wide = true) {
         val list = (result as? Suggestions.Loaded)?.list
         when {
             result == Suggestions.Loading -> Message("Finding emulators…")

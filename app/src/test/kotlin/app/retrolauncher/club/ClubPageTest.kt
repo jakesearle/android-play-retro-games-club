@@ -3,6 +3,7 @@ package app.retrolauncher.club
 import app.retrolauncher.ui.periodLabel
 import app.retrolauncher.ui.type
 import app.retrolauncher.ui.typeName
+import app.retrolauncher.ui.consoleLine
 import app.retrolauncher.ui.detailLine
 import app.retrolauncher.ui.showsHackTag
 import org.junit.Assert.assertEquals
@@ -325,7 +326,7 @@ class SavedClubApiTest {
         val path = System.getProperty("club.current").orEmpty()
         org.junit.Assume.assumeTrue("no saved file given", path.isNotEmpty())
         val current = ClubApi.parseCurrent(java.io.File(path).readText())!!
-        for (p in current.picks) println("${p.event} | ${p.next} | ${p.title} | console=${p.console?.name} game=${p.gameId} | ${p.stats}")
+        for (p in current.picks) println("${p.event} | ${p.next} | ${p.title} | console=${p.console?.fullName} game=${p.gameId} | ${p.stats}")
         val pastPath = System.getProperty("club.games").orEmpty()
         val past = if (pastPath.isEmpty()) emptyList() else ClubApi.parseGames(java.io.File(pastPath).readText())
         println("past picks: ${past.size}; first: ${past.firstOrNull()?.let { it.event + " | " + it.title }}; unknown consoles: ${past.filter { it.console == null }.map { it.title }}")
@@ -540,7 +541,7 @@ class PastSortMoreTest {
         assertEquals("ZAM", titles(app.retrolauncher.ui.PastFilter(sort = app.retrolauncher.ui.PastSort.LEAST_BEATEN)))
         assertEquals("ZM", titles(app.retrolauncher.ui.PastFilter(console = RaConsoles.SUPER_NINTENDO)))
         assertEquals(
-            listOf("Game Boy Advance" to 1, "SNES" to 2),
+            listOf("GBA" to 1, "SNES" to 2),
             app.retrolauncher.ui.pastConsoles(all).map { it.second to it.third },
         )
     }
@@ -660,7 +661,8 @@ class GameDetailsTest {
         assertFalse(metroid.isHack)
         assertTrue(games[3].isHack)
         // "Romhack" beside the console, unless the pick's type already says so.
-        assertEquals("SNES · Romhack · Platformer · 2023", games[3].detailLine())
+        assertEquals("Super Nintendo · Romhack · Platformer · 2023", games[3].detailLine())
+        assertEquals("SNES · Romhack", games[3].consoleLine())
         assertFalse(games[4].showsHackTag)
     }
 

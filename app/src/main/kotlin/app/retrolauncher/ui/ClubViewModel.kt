@@ -504,7 +504,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
         val now = android.os.SystemClock.uptimeMillis()
         if (done == total || now - lastProgressAt > 150) {
             lastProgressAt = now
-            _state.update { it.copy(scan = ScanProgress(pick.console?.name ?: "ROM", done, total)) }
+            _state.update { it.copy(scan = ScanProgress(pick.console?.shortName ?: "ROM", done, total)) }
         }
     }
 
@@ -529,28 +529,28 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
             )
             is FindResult.NoGames -> PickRow(
                 pick, PickState.MISSING,
-                message = "No ${result.console.name} games in your ROM folders. Add a folder for them, or choose the ROM file.",
+                message = "No ${result.console.fullName} games in your ROM folders. Add a folder for them, or choose the ROM file.",
             )
             is FindResult.NotFound -> PickRow(
                 pick, PickState.MISSING,
-                message = "None of your ${result.searched} ${result.console.name} ROMs is a version RetroAchievements " +
+                message = "None of your ${result.searched} ${result.console.fullName} ROMs is a version RetroAchievements " +
                     "recognizes for this game. Any file name works; it's the contents that count.",
                 patchBase = patchBaseFor(pick, candidates),
             )
             is FindResult.NoHashList -> PickRow(
                 pick, PickState.MISSING,
-                message = "Couldn't download RetroAchievements' list of ${result.console.name} ROMs. Connect to Wi-Fi and refresh.",
+                message = "Couldn't download RetroAchievements' list of ${result.console.fullName} ROMs. Connect to Wi-Fi and refresh.",
             )
             is FindResult.CantCheck -> PickRow(
                 pick, PickState.MISSING,
-                message = (if (result.count == 1) "1 of your ${result.console.name} games is a ${result.formats.joinToString("/")} file"
-                    else "${result.count} of your ${result.console.name} games are ${result.formats.joinToString("/")} files") +
+                message = (if (result.count == 1) "1 of your ${result.console.fullName} games is a ${result.formats.joinToString("/")} file"
+                    else "${result.count} of your ${result.console.fullName} games are ${result.formats.joinToString("/")} files") +
                     ", which can't be checked against RetroAchievements yet, so this game can't be found automatically. " +
                     "Choose its ROM file once: it's used without a check and remembered.",
             )
             is FindResult.Unsupported -> PickRow(
                 pick, PickState.MISSING,
-                message = "${result.console.name} games can't be matched automatically yet. Choose the ROM file once and it's remembered.",
+                message = "${result.console.fullName} games can't be matched automatically yet. Choose the ROM file once and it's remembered.",
             )
         }
     }
@@ -639,7 +639,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
         val catalogue = _state.value.catalogue ?: return@withContext problem("The emulator catalogue isn't loaded yet.")
         val console = row.pick.console ?: return@withContext problem("Can't tell which console this game is for.")
         val platform = platformFor(catalogue, console.id)
-            ?: return@withContext problem("No emulator platform is known for ${console.name}.")
+            ?: return@withContext problem("No emulator platform is known for ${console.fullName}.")
         val game = romFiles.gameForDocument(uri, platform.id) ?: return@withContext problem("Couldn't read that file.")
 
         val file = romFiles.open(game) ?: return@withContext problem("Couldn't read that file.")
@@ -652,7 +652,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
             }
             ClubFinder.Verdict.NoHashList ->
                 return@withContext problem(
-                    "Couldn't check that file: RetroAchievements' list of ${console.name} ROMs " +
+                    "Couldn't check that file: RetroAchievements' list of ${console.fullName} ROMs " +
                         "hasn't been downloaded. Connect to Wi-Fi and try again."
                 )
             is ClubFinder.Verdict.Unreadable -> return@withContext problem("Couldn't read that file: ${verdict.reason}")
@@ -943,7 +943,7 @@ class ClubViewModel(app: Application) : AndroidViewModel(app) {
                     .distinctBy { it.key }.take(4)
                 if (bases.isEmpty()) return@withContext "No ${patch.baseTitle} ROM found to make it from."
                 val wanted = hashLibrary.hashesFor(console.id, row.pick.gameId)
-                    ?: return@withContext "Couldn't download RetroAchievements' list of ${console.name} ROMs. Connect to Wi-Fi and try again."
+                    ?: return@withContext "Couldn't download RetroAchievements' list of ${console.fullName} ROMs. Connect to Wi-Fi and try again."
 
                 // Signed in, RetroAchievements says which patched file it supports, so that patch is tried first.
                 val supported = raAccount?.let { account ->
@@ -1279,4 +1279,8 @@ fun shouldShowSetup(setupDone: Boolean, hasSources: Boolean): Boolean = !setupDo
 const val DEBUG_EVENT = "Test pick (debug build)"
 
 /** For messages: the console a pick is for, or its raw label. */
-fun ClubPick.consoleName(): String = console?.name ?: RaConsoles.labelOf(title) ?: ""
+/** The pick's console, abbreviated where space is tight: "SNES", "GBA". */
+fun ClubPick.consoleShortName(): String = console?.shortName ?: RaConsoles.labelOf(title) ?: ""
+
+/** The pick's console written out: "Super Nintendo", "Game Boy Advance". */
+fun ClubPick.consoleFullName(): String = console?.fullName ?: RaConsoles.labelOf(title) ?: ""

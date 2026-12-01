@@ -129,12 +129,14 @@ internal val ClubPick.typeName: String?
 /** Says "Romhack" beside the console, except where the pick's type already says so. */
 internal val ClubPick.showsHackTag: Boolean get() = isHack && type != PickType.ROMHACK
 
-/** The console, then whether it's a romhack: "Nintendo 64 · Romhack". */
-internal fun ClubPick.consoleLine(): String = consoleName() + if (showsHackTag) " · Romhack" else ""
+/** For a card: the console's short name, then whether it's a romhack: "N64 · Romhack". */
+internal fun ClubPick.consoleLine(): String = consoleShortName() + hackTag
 
-/** [consoleLine], then the genre and release year: "Game Boy Advance · Metroidvania · 2005". */
+/** For the game's page: the console's full name, romhack, genre and release year: "Game Boy Advance · Metroidvania · 2005". */
 internal fun ClubPick.detailLine(): String =
-    listOfNotNull(consoleLine(), genre.ifEmpty { null }, releaseYear?.toString()).joinToString(" · ")
+    listOfNotNull(consoleFullName() + hackTag, genre.ifEmpty { null }, releaseYear?.toString()).joinToString(" · ")
+
+private val ClubPick.hackTag: String get() = if (showsHackTag) " · Romhack" else ""
 
 /** When the pick ran, without its type: "November 8 - 14, 2026". */
 internal val ClubPick.period: String get() = typeName?.let { event.removePrefix(it).trim() } ?: event
@@ -159,11 +161,11 @@ internal fun surprisePick(rows: List<PickRow>, random: kotlin.random.Random = ko
 /** How many club members beat the pick, from its "Beaten" stat; null if unknown. */
 internal val ClubPick.beaten: Int? get() = stats.firstOrNull { it.key == "Beaten" }?.value?.filter(Char::isDigit)?.toIntOrNull()
 
-/** The consoles in [past], for the console filter: (RA console ID, name, how many picks), by name. */
+/** The consoles in [past], for the console filter: (RA console ID, short name, how many picks), by name. */
 internal fun pastConsoles(past: List<PickRow>): List<Triple<Int, String, Int>> =
     past.mapNotNull { it.pick.console }
         .groupingBy { it }.eachCount()
-        .map { (console, count) -> Triple(console.id, console.name, count) }
+        .map { (console, count) -> Triple(console.id, console.shortName, count) }
         .sortedBy { it.second }
 
 /** No ROM matches the pick (or its console isn't supported). */

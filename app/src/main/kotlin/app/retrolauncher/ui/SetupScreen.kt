@@ -201,7 +201,7 @@ private fun EmulatorStep(state: ClubState, first: FocusRequester, onContinue: ()
         ) {
             Column(Modifier.weight(1f)) {
                 Text(row.pick.displayTitle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(row.pick.consoleName(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                Text(row.pick.consoleFullName(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
             }
             SetupStatus(row.state)
         }
