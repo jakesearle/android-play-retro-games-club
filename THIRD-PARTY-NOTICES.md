@@ -78,7 +78,6 @@ Used as Gradle dependencies; each ships its own licence.
 | Library | Licence |
 |---|---|
 | [XZ for Java](https://tukaani.org/xz/java.html) (LZMA decoding for CHD) | 0BSD |
-| [jsoup](https://jsoup.org/) (reading the club's page) | MIT |
 | [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (reading .7z ROMs), with Commons IO, Lang and Codec | Apache-2.0 |
 | [zstd-jni](https://github.com/luben/zstd-jni) and [Zstandard](https://github.com/facebook/zstd) (reading RVZ GameCube images) | BSD-2-Clause, BSD-3-Clause |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
@@ -90,7 +89,7 @@ Not included in this repository:
 
 - The [Cocoon emulator catalogue](https://github.com/KansoMirai/CocoonFE) (`android.json`),
   which has no licence and so isn't bundled.
-- The [Play Retro Games Club](https://www.joeysretrohandhelds.com/play-retro-games-club/) page.
+- The [Play Retro Games Club](https://www.playretrogamesclub.com/api/) API (`current.json`, `games.json`).
 - RetroAchievements' ROM hash lists and box art, and, once you sign in, your progress and
   games' achievement lists from its [Web API](https://api-docs.retroachievements.org).
 - Romhack patches from RetroAchievements' [RAPatches](https://github.com/RetroAchievements/RAPatches),

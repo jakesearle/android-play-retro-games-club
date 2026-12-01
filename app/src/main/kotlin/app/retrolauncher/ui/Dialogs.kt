@@ -248,6 +248,15 @@ fun MenuDialog(
                     )
                 }
             }
+            item {
+                FocusRow(onClick = vm::toggleCommunityLink) { f ->
+                    RowText(
+                        "Club link: ${state.communityLink.label}",
+                        f,
+                        "Press A to change. Which club link About shows: its Discord or its forum.",
+                    )
+                }
+            }
             // Open a ROM folder in the file manager: one row, or one per folder when there are several.
             items(state.sources, key = { "open:${it.key}" }) { source ->
                 FocusRow(onClick = { onOpenFolder(source) }) { f ->

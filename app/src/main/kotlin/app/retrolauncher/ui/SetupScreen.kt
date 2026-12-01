@@ -131,7 +131,8 @@ private fun WelcomeStep(first: FocusRequester, onStart: () -> Unit, onSkip: () -
     StepTitle(
         "Welcome",
         "This app shows what the Play Retro Games Club is playing right now (Game of the Week, " +
-            "Game of the Month, Romhack of the Month and Game of the Season) and starts each one from " +
+            "Game of the Month, Romhack of the Month, Game of the Season and the Halloween and Christmas " +
+            "specials) and starts each one from " +
             "your own ROMs, in the emulators you already have. Setup takes a minute.",
     )
     Choice("Get started", modifier = Modifier.focusRequester(first), onClick = onStart)

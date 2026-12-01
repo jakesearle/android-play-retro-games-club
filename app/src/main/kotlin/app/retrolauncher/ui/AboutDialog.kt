@@ -36,13 +36,17 @@ import kotlinx.coroutines.launch
 
 /** The club's own pages, as linked from its site. */
 object ClubLinks {
-    const val DISCORD = "https://joeysrh.link/discord"
     const val LEADERBOARD = "https://www.playretrogamesclub.com/leaderboards/"
 }
 
 /** Settings › About: the version, what the app sends where, the club's links, and the licences. */
 @Composable
-fun AboutDialog(update: app.retrolauncher.launch.AppUpdate?, onOpenUrl: (String) -> Unit, onDismiss: () -> Unit) {
+fun AboutDialog(
+    update: app.retrolauncher.launch.AppUpdate?,
+    community: app.retrolauncher.launch.CommunityLink,
+    onOpenUrl: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
@@ -62,8 +66,9 @@ fun AboutDialog(update: app.retrolauncher.launch.AppUpdate?, onOpenUrl: (String)
                     "and GitHub (emulator lists, romhack patches, and checking for and downloading a new version). Your RetroAchievements key " +
                     "stays on this device, encrypted."
             )
-            FocusRow(onClick = { onOpenUrl(ClubLinks.DISCORD) }, modifier = Modifier.focusRequester(first)) { f ->
-                RowText("Club Discord", f, "Chat about the picks with the club.")
+            // Discord or the forum, as chosen in Settings.
+            FocusRow(onClick = { onOpenUrl(community.url) }, modifier = Modifier.focusRequester(first)) { f ->
+                RowText(community.title, f, community.about)
             }
             FocusRow(onClick = { onOpenUrl(ClubLinks.LEADERBOARD) }) { f ->
                 RowText("Club leaderboard", f, "On the club's page.")

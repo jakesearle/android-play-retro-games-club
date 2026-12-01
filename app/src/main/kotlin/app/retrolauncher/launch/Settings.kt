@@ -50,6 +50,12 @@ class Settings(context: Context) {
         get() = prefs.getString(CONSOLE_REGION, null)?.let { name -> RaConsoles.Region.entries.firstOrNull { it.name == name } }
         set(value) = prefs.edit { if (value == null) remove(CONSOLE_REGION) else putString(CONSOLE_REGION, value.name) }
 
+    /** Which of the club's community links About shows: its Discord (the default) or its forum. */
+    var communityLink: CommunityLink
+        get() = prefs.getString(COMMUNITY_LINK, null)?.let { name -> CommunityLink.entries.firstOrNull { it.name == name } }
+            ?: CommunityLink.DISCORD
+        set(value) = prefs.edit { putString(COMMUNITY_LINK, value.name) }
+
     /** Your marks on games, by RA game ID: the mark's name ("DNF", "COMPLETED_ELSEWHERE"). */
     fun marks(): Map<Int, String> = prefs.all.mapNotNull { (k, v) ->
         if (!k.startsWith(MARK)) return@mapNotNull null
@@ -73,5 +79,12 @@ class Settings(context: Context) {
         const val MARK = "mark/"
         const val COCOON_TIP = "cocoon_tip_shown"
         const val CONSOLE_REGION = "console_region"
+        const val COMMUNITY_LINK = "community_link"
     }
+}
+
+/** Where the club talks: the links come from the API's index.json (`links`). */
+enum class CommunityLink(val label: String, val title: String, val url: String, val about: String) {
+    DISCORD("Discord", "Club Discord", "https://joeysrh.link/discord", "Chat about the picks with the club."),
+    FORUM("Forum", "Club forum", "https://forum.joeysretrohandhelds.com", "Talk about the picks on the Joey's Retro Handhelds forum."),
 }

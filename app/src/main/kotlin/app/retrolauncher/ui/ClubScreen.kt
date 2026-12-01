@@ -67,12 +67,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.retrolauncher.library.RomSource
 
-/** The four kinds of club pick, in the order the home screen shows them. */
+/** The kinds of club pick: the four regular ones, in the order the home screen shows them, then specials. */
 enum class PickType(val label: String) {
     WEEK("Game of the Week"),
     MONTH("Game of the Month"),
     ROMHACK("Romhack of the Month"),
     SEASON("Game of the Season"),
+    /** Every other club event: the Halloween and Christmas specials, whatever each is called. */
+    SPECIAL("Special");
+
+    companion object {
+        /** The four picks the club always has, each with its own home-screen card. */
+        val REGULAR: List<PickType> = entries - SPECIAL
+    }
 }
 
 /** A home-screen card: one of the four pick types (maybe with no current pick), a special, or a test pick. */
@@ -105,7 +112,7 @@ private const val DAY_MS = 24L * 60 * 60 * 1000
 
 internal fun homeCards(rows: List<PickRow>): List<Card> {
     val used = mutableSetOf<PickRow>()
-    val basic = PickType.entries.map { type ->
+    val basic = PickType.REGULAR.map { type ->
         val row = rows.firstOrNull { it !in used && it.pick.event != DEBUG_EVENT && it.pick.event.startsWith(type.label) }
         row?.let(used::add)
         Card(type.label, row)
@@ -390,7 +397,7 @@ fun ClubScreen(
             onDismiss = { updateOpen = false; vm.dismissUpdateMessage() },
         )
     }
-    if (aboutOpen) AboutDialog(update = state.update, onOpenUrl = onOpenUrl, onDismiss = { aboutOpen = false })
+    if (aboutOpen) AboutDialog(update = state.update, community = state.communityLink, onOpenUrl = onOpenUrl, onDismiss = { aboutOpen = false })
     if (raOpen) {
         RaSignInDialog(vm, state.ra, onOpenUrl = onOpenUrl, showMessage = showMessage, onDismiss = { raOpen = false })
     }
@@ -459,7 +466,7 @@ internal fun PickCard(card: Card, modifier: Modifier, onOpen: () -> Unit, onPlay
                 overflow = TextOverflow.Ellipsis,
             )
             if (row != null) {
-                Text(row.pick.consoleName(), fontSize = 13.sp, color = colors.onSurface.copy(alpha = 0.7f), maxLines = 1)
+                Text(row.pick.consoleLine(), fontSize = 13.sp, color = colors.onSurface.copy(alpha = 0.7f), maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             if (row != null) {
