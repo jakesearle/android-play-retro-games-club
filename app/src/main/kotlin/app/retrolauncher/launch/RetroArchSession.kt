@@ -27,6 +27,8 @@ import android.util.Log
  * RetroArch exiting, leaves ACTIVITY_STOPPED alone, as the process is gone before it pauses.
  * One blind spot: Android ending a backgrounded RetroArch to free memory leaves no event, so it
  * still looks open.
+ *
+ * docs/RETROARCH.md has the details, and the ways to make RetroArch save first that don't work.
  */
 class RetroArchSession(private val context: Context) {
 

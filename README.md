@@ -71,6 +71,10 @@ Not affiliated with Joey’s Retro Handhelds, the Play Retro Games Club or Retro
   supports, the Android emulators in the Obtainium Emulation Pack, how they overlap,
   and which ES-DE ROM folder names the app recognizes.
 
+- [RetroArch on Android](docs/RETROARCH.md): how RetroArch handles game requests from other
+  apps, why the launcher asks before starting a game while RetroArch is running, and why it
+  can't make RetroArch save and quit.
+
 - [Third-party notices](THIRD-PARTY-NOTICES.md): code ported from rcheevos and libchdr,
   and the libraries the app uses.
 
