@@ -23,9 +23,10 @@ import kotlinx.coroutines.launch
  * D-pad up/down for a two-column card grid. The lazy grid's own focus search lays out
  * off-screen cards one at a time and takes the first one below, which is the left column's,
  * so pressing down on the right column could jump left. This moves to the card in the same
- * column instead (or the last card, if the row below is shorter). Reaching the first or last
- * row also scrolls to that end of the grid, so its padding shows instead of the card sitting
- * flush against the edge.
+ * column instead (or the last card, if the row below is shorter), then scrolls it to the
+ * middle of the grid, so it's never left cut off at an edge and the rows either side peek in.
+ * At the first and last rows the grid can't scroll that far, so they sit at its ends, padding
+ * showing.
  */
 class GridRows internal constructor(
     private val grid: LazyGridState,
@@ -34,10 +35,9 @@ class GridRows internal constructor(
 ) {
     /**
      * Moves focus from card [from] a row [down] or up, among [requesters] (one per card).
-     * [atEnd] says the grid has no more cards to load, so the last row really is the last.
      * Returns false at the top (focus goes on up to the header) and at the bottom.
      */
-    fun move(from: Int, down: Boolean, requesters: List<FocusRequester>, atEnd: Boolean = true): Boolean {
+    fun move(from: Int, down: Boolean, requesters: List<FocusRequester>): Boolean {
         val last = requesters.lastIndex
         val target = when {
             down && from + 2 <= last -> from + 2
@@ -46,18 +46,23 @@ class GridRows internal constructor(
             else -> return false
         }
         scope.launch {
+            // Off-screen cards aren't composed, so there'd be nothing to focus yet.
             if (grid.layoutInfo.visibleItemsInfo.none { it.index == target }) {
                 grid.scrollBy(if (down) rowStep else -rowStep)
                 withFrameNanos { }
             }
             runCatching { requesters[target].requestFocus() }
             withFrameNanos { }
-            when {
-                target / 2 == last / 2 && atEnd -> grid.animateScrollBy(rowStep)
-                target / 2 == 0 -> grid.animateScrollToItem(0)
-            }
+            centre(target)
         }
         return true
+    }
+
+    private suspend fun centre(index: Int) {
+        val info = grid.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+        grid.animateScrollBy(item.offset.y + item.size.height / 2f - middle)
     }
 }
 
@@ -70,12 +75,12 @@ fun rememberGridRows(grid: LazyGridState, rowHeight: Dp): GridRows {
 }
 
 /** Sends D-pad up/down on card [index] to [rows] (see [GridRows.move]). */
-fun Modifier.gridRowKeys(rows: GridRows, index: Int, requesters: List<FocusRequester>, atEnd: () -> Boolean = { true }): Modifier =
+fun Modifier.gridRowKeys(rows: GridRows, index: Int, requesters: List<FocusRequester>): Modifier =
     onPreviewKeyEvent { e ->
         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         when (e.key) {
-            Key.DirectionDown -> rows.move(index, down = true, requesters, atEnd())
-            Key.DirectionUp -> rows.move(index, down = false, requesters, atEnd())
+            Key.DirectionDown -> rows.move(index, down = true, requesters)
+            Key.DirectionUp -> rows.move(index, down = false, requesters)
             else -> false
         }
     }

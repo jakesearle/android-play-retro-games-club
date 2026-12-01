@@ -145,7 +145,7 @@ fun PastPicksScreen(
                             .fillMaxWidth()
                             .height(CARD_HEIGHT)
                             .focusRequester(requesters[index])
-                            .gridRowKeys(gridRows, index, requesters) { currentShown >= total }
+                            .gridRowKeys(gridRows, index, requesters)
                             .onFocusChanged {
                                 if (it.isFocused) { focusedCard = index; onFocus(index) }
                                 else if (focusedCard == index) focusedCard = null
