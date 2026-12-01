@@ -499,10 +499,10 @@ internal fun GameMenuDialog(title: String, items: List<MenuItem>, onDismiss: () 
 }
 
 /**
- * RetroArch may have a game open. Handed a different game, RetroArch exits on the spot without
- * saving the open one. It may not be the game this app last started (RetroArch's own menu can
- * load another), so the dialog doesn't name it. Offers to resume it, and, when the launcher
- * can't tell whether RetroArch is running, how to let it.
+ * RetroArch may have a game open. Handed a game, a running RetroArch may exit on the spot without
+ * saving the open one. Which game is open isn't known (RetroArch's icon, its own menu or Cocoon
+ * may have changed it), so the dialog doesn't name it, and Resume brings back whatever it is.
+ * When the launcher can't tell whether RetroArch is running, it also says how to let it.
  */
 @Composable
 fun RetroArchSwitchDialog(
@@ -524,12 +524,12 @@ fun RetroArchSwitchDialog(
         LazyColumn(Modifier.weight(1f, fill = false)) {
             item {
                 FocusRow(onClick = onResume, modifier = Modifier.focusRequester(first)) { f ->
-                    RowText("Resume the open game", f, "To keep your progress, save or quit from RetroArch's menu, then start the new game.")
+                    RowText("Resume the open game", f, "Picks up where you left off. To start another game, quit this one from RetroArch's menu first, which saves it.")
                 }
             }
             item {
                 FocusRow(onClick = onStartAnyway) { f ->
-                    RowText("Start ${switch.launch.title}", f, "Any unsaved progress will be lost.")
+                    RowText("Start ${switch.launch.title} anyway", f, "Any unsaved progress will be lost.")
                 }
             }
             if (!certain) item {

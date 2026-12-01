@@ -48,16 +48,15 @@ class GameLauncher(private val context: Context) {
         return name.replace(Regex("""\s*\([^)]*\)"""), "").trim().ifEmpty { name }
     }
 
-    /** The game RetroArch would drop, unsaved, if [launch] started now; null if none. */
-    fun wouldClose(launch: Launch): RetroArchSession.Conflict? =
-        if (launch.isRetroArch) retroArch.wouldClose(launch.intent) else null
+    /** RetroArch may have a game open, which [launch] would make it drop unsaved; null if not. */
+    fun openGame(launch: Launch): RetroArchSession.Conflict? =
+        if (launch.isRetroArch) retroArch.openGame(launch.intent) else null
 
     /** Starts [launch]. Returns null on success, or a message to show the user. */
     fun start(launch: Launch): String? {
         Log.i(TAG, "Launching ${launch.title}: ${launch.intent}")
         return try {
             context.startActivity(launch.intent)
-            if (launch.isRetroArch) retroArch.record(launch.title, launch.intent)
             null
         } catch (e: ActivityNotFoundException) {
             "${launch.emulator} isn't installed, or its launch activity has changed."
@@ -67,9 +66,9 @@ class GameLauncher(private val context: Context) {
         }
     }
 
-    /** Brings back the game RetroArch has open: the same intent again, which it resumes. */
-    fun resume(open: RetroArchSession.OpenGame): String? =
-        start(Launch(open.intent, open.title, "RetroArch", isRetroArch = true))
+    /** Brings back whatever game RetroArch has open, without naming one (see [RetroArchSession]). */
+    fun resume(conflict: RetroArchSession.Conflict): String? =
+        start(Launch(retroArch.resumeIntent(conflict), "the open game", "RetroArch", isRetroArch = true))
 
     fun hasUsageAccess() = retroArch.hasUsageAccess()
     fun usageAccessIntent() = retroArch.usageAccessIntent()
